@@ -417,15 +417,12 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                   >
                     {/* Badge Top Header */}
                     <div className={`${themeStyles.headerBg} px-4 py-2.5 flex items-center justify-between`}>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-base flex-shrink-0">🕉️</span>
-                        <div className="min-w-0">
-                          <div className="font-extrabold text-[12px] uppercase tracking-wider leading-tight">
-                            ISKCON DURGAPUR YATRA
-                          </div>
-                          <div className="text-[10px] opacity-90 truncate max-w-[190px]">
-                            {pilgrim.tourName}
-                          </div>
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-[12px] uppercase tracking-wider leading-tight">
+                          ISKCON DURGAPUR YATRA
+                        </div>
+                        <div className="text-[10px] opacity-90 truncate max-w-[210px]">
+                          {pilgrim.tourName}
                         </div>
                       </div>
                       <div className="text-right flex-shrink-0">
