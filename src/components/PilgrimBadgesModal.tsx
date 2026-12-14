@@ -473,11 +473,11 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                         </div>
 
                         {/* Real Scannable QR Code */}
-                        <div className="flex flex-col items-center justify-center bg-white p-2 rounded-xl border border-slate-300 flex-shrink-0 shadow-xs">
+                        <div className="flex flex-col items-center justify-center bg-white p-2.5 rounded-xl border border-slate-300 flex-shrink-0 shadow-xs">
                           <QRCodeSVG
                             id={`qr-svg-${pilgrim.id}`}
                             value={qrValue}
-                            size={86}
+                            size={116}
                             level="M"
                             bgColor="#ffffff"
                             fgColor="#0f172a"

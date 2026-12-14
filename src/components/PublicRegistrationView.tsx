@@ -428,10 +428,10 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
                       Date: {completedRegistration.registrationDate}
                     </span>
                   </div>
-                  <div className="bg-white p-1.5 rounded-xl border border-slate-300 flex-shrink-0">
+                  <div className="bg-white p-2 rounded-xl border border-slate-300 flex-shrink-0">
                     <QRCodeSVG
                       value={buildPilgrimQrPayload(completedRegistration, currentTourObj)}
-                      size={56}
+                      size={76}
                       level="M"
                       bgColor="#ffffff"
                       fgColor="#0f172a"
