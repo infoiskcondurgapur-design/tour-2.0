@@ -541,10 +541,11 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleDownloadCardPng(pilgrim)}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
-                            title="Download ID Card PNG (94mm × 64mm)"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer text-[9px] font-semibold"
+                            title="Download Full ID Card PNG (94mm × 64mm)"
                           >
-                            <Download className="w-3.5 h-3.5 text-emerald-400" />
+                            <Download className="w-3 h-3 text-emerald-400" />
+                            <span>Card PNG</span>
                           </button>
                           <button
                             type="button"
