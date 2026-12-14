@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import JSZip from 'jszip';
 import {
   X,
   Printer,
@@ -12,9 +13,12 @@ import {
   CheckSquare,
   Square,
   Compass,
+  FolderArchive,
+  Loader2,
 } from 'lucide-react';
 import { PassengerRegistration, Tour } from '../types';
 import { buildPilgrimQrPayload } from '../utils/qrPayload';
+import { renderIdCardToPngBlob } from '../utils/renderIdCardPng';
 
 interface PilgrimBadgesModalProps {
   isOpen: boolean;
@@ -42,6 +46,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
   const [badgeTheme, setBadgeTheme] = useState<'saffron' | 'royal' | 'gold'>('saffron');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [singlePrintId, setSinglePrintId] = useState<string | null>(null);
+  const [exportProgress, setExportProgress] = useState<{ current: number; total: number } | null>(null);
 
   // Sync tour filter when modal opens with a new tourName
   useEffect(() => {
@@ -164,55 +169,53 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
     }
   };
 
-  const handleDownloadQrPng = (pilgrim: PassengerRegistration) => {
-    const svgEl = document.getElementById(`qr-svg-${pilgrim.id}`);
-    if (!svgEl) return;
-
-    const serializer = new XMLSerializer();
-    const svgStr = serializer.serializeToString(svgEl);
-    const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(svgBlob);
-
-    const img = new Image();
-    img.onload = () => {
-      const qrSize = 360;
-      const padding = 28;
-      const footerHeight = 68;
-      const canvas = document.createElement('canvas');
-      canvas.width = qrSize + padding * 2;
-      canvas.height = qrSize + padding * 2 + footerHeight;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      // Crisp white card background
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.drawImage(img, padding, padding, qrSize, qrSize);
-
-      // Pilgrim label below QR
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(pilgrim.fullName, canvas.width / 2, qrSize + padding + 30);
-
-      ctx.fillStyle = '#ea580c';
-      ctx.font = 'bold 15px monospace';
-      ctx.fillText(
-        `PASS #${pilgrim.registrationNumber}${pilgrim.seatNumber ? ` • SEAT ${pilgrim.seatNumber}` : ''}`,
-        canvas.width / 2,
-        qrSize + padding + 54
-      );
-
-      URL.revokeObjectURL(url);
-
-      const pngUrl = canvas.toDataURL('image/png');
+  const handleDownloadCardPng = async (pilgrim: PassengerRegistration) => {
+    try {
+      const blob = await renderIdCardToPngBlob(pilgrim, badgeTheme);
+      const url = URL.createObjectURL(blob);
+      const safeName = pilgrim.fullName.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
       const a = document.createElement('a');
-      a.href = pngUrl;
-      a.download = `QR-ID-${pilgrim.registrationNumber}-${pilgrim.fullName.replace(/\s+/g, '_')}.png`;
+      a.href = url;
+      a.download = `ID_${pilgrim.registrationNumber}_${safeName || 'Pilgrim'}.png`;
       a.click();
-    };
-    img.src = url;
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('Failed to export PNG:', err);
+    }
+  };
+
+  const handleBulkExportPngZip = async () => {
+    const targets = selectedIds.size > 0
+      ? badgePilgrims.filter(p => selectedIds.has(p.id))
+      : badgePilgrims;
+    if (targets.length === 0 || exportProgress) return;
+
+    setExportProgress({ current: 0, total: targets.length });
+    try {
+      const zip = new JSZip();
+      for (let i = 0; i < targets.length; i++) {
+        const pilgrim = targets[i];
+        const blob = await renderIdCardToPngBlob(pilgrim, badgeTheme);
+        const safeName = pilgrim.fullName.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+        zip.file(`ID_${pilgrim.registrationNumber}_${safeName || 'Pilgrim'}.png`, blob);
+        setExportProgress({ current: i + 1, total: targets.length });
+      }
+
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(zipBlob);
+      const tourSlug = (selectedTourFilter === 'ALL' ? 'All_Tours' : selectedTourFilter)
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ID_Cards_${tourSlug}_${targets.length}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (err) {
+      console.error('Bulk PNG export failed:', err);
+    } finally {
+      setExportProgress(null);
+    }
   };
 
   if (!isOpen) return null;
@@ -261,7 +264,30 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleBulkExportPngZip}
+              disabled={badgePilgrims.length === 0 || !!exportProgress}
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
+              title="Download every ID card (106mm × 82mm @ 300 DPI) as PNG files in a ZIP"
+            >
+              {exportProgress ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Exporting {exportProgress.current}/{exportProgress.total}...</span>
+                </>
+              ) : (
+                <>
+                  <FolderArchive className="w-4 h-4" />
+                  <span>
+                    {selectedIds.size > 0
+                      ? `Export Selected PNG (${selectedIds.size})`
+                      : `Export All PNG (${badgePilgrims.length})`}
+                  </span>
+                </>
+              )}
+            </button>
             <button
               onClick={() => triggerPrint()}
               disabled={badgePilgrims.length === 0}
@@ -514,9 +540,9 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDownloadQrPng(pilgrim)}
+                            onClick={() => handleDownloadCardPng(pilgrim)}
                             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
-                            title="Download QR Code PNG"
+                            title="Download ID Card PNG (106mm × 82mm)"
                           >
                             <Download className="w-3.5 h-3.5 text-emerald-400" />
                           </button>
