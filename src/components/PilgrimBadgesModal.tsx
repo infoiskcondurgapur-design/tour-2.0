@@ -119,8 +119,19 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
     }
     document.body.classList.add('printing-badges');
 
+    // Enforce A4 Landscape page size during badge printing so 2x2 cards of 106mm x 82mm fit cleanly
+    let styleEl = document.getElementById('badges-page-size') as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'badges-page-size';
+      styleEl.textContent = '@page { size: A4 landscape; margin: 8mm; }';
+      document.head.appendChild(styleEl);
+    }
+
     const cleanup = () => {
       document.body.classList.remove('printing-badges');
+      const existingStyle = document.getElementById('badges-page-size');
+      if (existingStyle) existingStyle.remove();
       setSinglePrintId(null);
       window.removeEventListener('afterprint', cleanup);
     };
@@ -245,7 +256,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                Scannable QR ID cards for {selectedTourFilter === 'ALL' ? 'All Tours' : selectedTourFilter} • Prints 4 cards per A4 page
+                Scannable QR ID cards ({selectedTourFilter === 'ALL' ? 'All Tours' : selectedTourFilter}) • Size: 106mm × 82mm (4 per A4 Landscape)
               </p>
             </div>
           </div>
@@ -394,7 +405,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
               <p className="font-semibold">No pilgrims match the badge filter criteria.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3 print:p-2">
+            <div className="flex flex-wrap justify-center gap-4 print:flex print:flex-wrap print:justify-center print:gap-[4mm] print:p-0">
               {badgePilgrims.map(pilgrim => {
                 const pilgrimTour = resolveTourObj(pilgrim.tourName);
                 const qrValue = buildPilgrimQrPayload(pilgrim, pilgrimTour);
@@ -404,12 +415,11 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                 return (
                   <div
                     key={pilgrim.id}
-                    className={`bg-slate-900 print:bg-white border-2 ${
+                    className={`w-full sm:w-[106mm] sm:h-[82mm] print:w-[106mm] print:h-[82mm] flex-shrink-0 box-border bg-slate-900 print:bg-white border-2 ${
                       isSelected ? 'ring-2 ring-orange-400 border-orange-400' : themeStyles.border
                     } rounded-2xl overflow-hidden shadow-lg print:shadow-none flex flex-col justify-between print:break-inside-avoid print:page-break-inside-avoid ${
                       !isIncludedInPrint ? 'print:hidden' : ''
                     }`}
-                    style={{ minHeight: '230px' }}
                   >
                     {/* Badge Top Header */}
                     <div className={`${themeStyles.headerBg} px-4 py-2.5 flex items-center justify-between`}>
