@@ -7,7 +7,6 @@ import {
   Phone,
   AlertCircle,
   Sparkles,
-  Train,
   Search,
   Download,
   CheckSquare,
@@ -15,7 +14,6 @@ import {
   Compass,
 } from 'lucide-react';
 import { PassengerRegistration, Tour } from '../types';
-import { getIndianRailwaysBerthType, extractBerthNumber } from '../utils/railway';
 import { buildPilgrimQrPayload } from '../utils/qrPayload';
 
 interface PilgrimBadgesModalProps {
@@ -400,8 +398,6 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
               {badgePilgrims.map(pilgrim => {
                 const pilgrimTour = resolveTourObj(pilgrim.tourName);
                 const qrValue = buildPilgrimQrPayload(pilgrim, pilgrimTour);
-                const bNum = extractBerthNumber(pilgrim.seatNumber);
-                const bInfo = bNum ? getIndianRailwaysBerthType(bNum) : null;
                 const isSelected = selectedIds.has(pilgrim.id);
                 const isIncludedInPrint = printablePilgrims.some(p => p.id === pilgrim.id);
 
@@ -413,7 +409,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                     } rounded-2xl overflow-hidden shadow-lg print:shadow-none flex flex-col justify-between print:break-inside-avoid print:page-break-inside-avoid ${
                       !isIncludedInPrint ? 'print:hidden' : ''
                     }`}
-                    style={{ minHeight: '280px' }}
+                    style={{ minHeight: '230px' }}
                   >
                     {/* Badge Top Header */}
                     <div className={`${themeStyles.headerBg} px-4 py-2.5 flex items-center justify-between`}>
@@ -432,119 +428,68 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Badge Body */}
-                    <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2.5">
-                      {/* Name & Seat Stamp */}
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-extrabold text-base sm:text-lg text-white print:text-black tracking-tight leading-tight truncate">
-                            {pilgrim.fullName}
-                          </h3>
-                          <div className="flex items-center gap-2 text-xs text-slate-400 print:text-slate-600 mt-0.5 flex-wrap">
-                            <span>{pilgrim.gender || 'Devotee'}</span>
-                            {pilgrim.age !== undefined && <span>• Age: {pilgrim.age} yrs</span>}
-                            {pilgrim.bloodGroup && (
-                              <span className="font-bold text-rose-400 print:text-rose-700">
-                                • Blood: {pilgrim.bloodGroup}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Seat / Berth Stamp */}
-                        <div className={`px-2.5 py-1.5 rounded-xl border ${themeStyles.seatBg} text-center flex-shrink-0 min-w-[68px]`}>
-                          <span className="text-[9px] uppercase font-bold tracking-wider block opacity-75">
-                            {bInfo ? 'Berth' : 'Seat'}
-                          </span>
-                          <span className="text-base font-extrabold font-mono leading-none block">
-                            {pilgrim.seatNumber || '—'}
-                          </span>
-                          {bInfo && (
-                            <span className="text-[8px] font-bold block mt-0.5 tracking-tight uppercase">
-                              {bInfo.code}
+                    {/* Badge Body - Clean Name, Age, Leader, Emergency Contact + QR */}
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div>
+                            <span className="text-[9px] text-slate-500 uppercase font-bold tracking-wider block">
+                              Pilgrim Name
                             </span>
-                          )}
-                        </div>
-                      </div>
+                            <h3 className="font-extrabold text-base sm:text-lg text-white print:text-black tracking-tight leading-tight truncate">
+                              {pilgrim.fullName}
+                            </h3>
+                          </div>
 
-                      {/* Middle Row: Travel Info + Real Scannable QR Code */}
-                      <div className="flex items-stretch gap-2.5">
-                        <div className="flex-1 grid grid-cols-2 gap-1.5 text-[11px] bg-slate-950/60 print:bg-slate-50 p-2 rounded-xl border border-slate-800/80 print:border-slate-200 min-w-0">
-                          <div className="min-w-0">
-                            <span className="text-[9px] text-slate-500 uppercase block font-semibold">Coach / Vehicle</span>
-                            <strong className="text-slate-200 print:text-black truncate block">
-                              {pilgrim.vehicleName || 'Unassigned'}
-                            </strong>
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[9px] text-slate-500 uppercase block font-semibold">Class / Type</span>
-                            <strong className="text-slate-200 print:text-black truncate block">
-                              {pilgrim.seatType && pilgrim.seatType !== 'None' ? pilgrim.seatType : 'Standard'}
-                            </strong>
-                          </div>
-                          {(pilgrimTour?.trainNumber || pilgrimTour?.trainName || pilgrim.pnrNumber) && (
-                            <div className="col-span-2 pt-1 border-t border-slate-800/60 print:border-slate-200 flex items-center justify-between gap-1 text-[10px] flex-wrap">
-                              <span className="text-slate-300 print:text-slate-700 font-mono flex items-center gap-1 truncate">
-                                <Train className="w-3 h-3 text-sky-400 print:text-sky-700 flex-shrink-0" />
-                                <span className="truncate">
-                                  {pilgrimTour?.trainNumber ? `${pilgrimTour.trainNumber} ` : ''}
-                                  {pilgrimTour?.trainName || 'Train Yatra'}
-                                </span>
+                          <div className="grid grid-cols-1 gap-1.5 bg-slate-950/60 print:bg-slate-50 p-2.5 rounded-xl border border-slate-800/80 print:border-slate-200 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] text-slate-400 print:text-slate-600 uppercase font-semibold">
+                                Age:
                               </span>
-                              {pilgrim.pnrNumber && (
-                                <span className="font-mono font-bold text-sky-400 print:text-sky-800">
-                                  PNR: {pilgrim.pnrNumber}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          {pilgrim.boardingStation && (
-                            <div className="col-span-2 text-[10px] text-slate-400 print:text-slate-600 truncate">
-                              Boarding: <strong className="text-slate-200 print:text-black">{pilgrim.boardingStation}</strong>
-                            </div>
-                          )}
-                          {pilgrim.leaderName && (
-                            <div className="col-span-2 pt-1 border-t border-slate-800/60 print:border-slate-200 truncate">
-                              <span className="text-[9px] text-slate-500 uppercase font-semibold">Leader: </span>
-                              <strong className={`${themeStyles.accentText}`}>
-                                👑 {pilgrim.leaderName}
+                              <strong className="text-slate-200 print:text-black font-bold">
+                                {pilgrim.age !== undefined ? `${pilgrim.age} yrs` : '—'}
                               </strong>
                             </div>
-                          )}
+
+                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60 print:border-slate-200">
+                              <span className="text-[10px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                Leader:
+                              </span>
+                              <strong className={`${themeStyles.accentText} truncate`}>
+                                {pilgrim.leaderName ? `👑 ${pilgrim.leaderName}` : '—'}
+                              </strong>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60 print:border-slate-200">
+                              <span className="text-[10px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-1 flex-shrink-0">
+                                <Phone className="w-3 h-3" />
+                                <span>Emergency:</span>
+                              </span>
+                              <strong className="font-mono text-rose-300 print:text-rose-800 font-bold">
+                                {pilgrim.emergencyPhone || pilgrim.phoneNumber || '—'}
+                              </strong>
+                            </div>
+                          </div>
                         </div>
 
                         {/* Real Scannable QR Code */}
-                        <div className="flex flex-col items-center justify-center bg-white p-1.5 rounded-xl border border-slate-300 flex-shrink-0 shadow-xs">
+                        <div className="flex flex-col items-center justify-center bg-white p-2 rounded-xl border border-slate-300 flex-shrink-0 shadow-xs">
                           <QRCodeSVG
                             id={`qr-svg-${pilgrim.id}`}
                             value={qrValue}
-                            size={72}
+                            size={86}
                             level="M"
                             bgColor="#ffffff"
                             fgColor="#0f172a"
                           />
-                          <span className="text-[7px] font-mono font-bold text-slate-700 tracking-wider mt-0.5 uppercase">
+                          <span className="text-[8px] font-mono font-bold text-slate-700 tracking-wider mt-1 uppercase">
                             SCAN PASS
                           </span>
                         </div>
                       </div>
 
-                      {/* Contact & Screen Quick Actions Footer */}
-                      <div className="flex items-center justify-between text-[11px] pt-1 text-slate-400 print:text-slate-600 gap-2">
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-1">
-                            <Phone className="w-3 h-3 text-slate-400 flex-shrink-0" />
-                            <span className="font-mono">{pilgrim.phoneNumber}</span>
-                          </div>
-                          {pilgrim.emergencyPhone && (
-                            <div className="text-[10px] text-rose-400 print:text-rose-700">
-                              Emerg: <span className="font-mono">{pilgrim.emergencyPhone}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Screen-only Card Actions */}
-                        <div className="flex items-center gap-1.5 print:hidden flex-shrink-0">
+                      {/* Screen-only Card Actions */}
+                      <div className="flex items-center justify-end gap-1.5 print:hidden pt-1 border-t border-slate-800/50">
                           <button
                             type="button"
                             onClick={() => toggleSelectId(pilgrim.id)}
@@ -573,7 +518,6 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                           >
                             <Printer className="w-3.5 h-3.5 text-orange-400" />
                           </button>
-                        </div>
                       </div>
                     </div>
 
