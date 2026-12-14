@@ -137,22 +137,12 @@ export async function renderIdCardToPngBlob(
   const qrBoxY = bodyTop + 12;
   const qrBoxH = 442;
 
-  // Left Column (Name + Details Box)
+  // Left Column (Details Box containing Name, Age, Leader, Emergency)
   const leftX = 40;
   const leftW = qrBoxX - leftX - 32;
 
-  ctx.fillStyle = '#64748b';
-  ctx.font = '700 20px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('PILGRIM NAME', leftX, bodyTop + 24);
-
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '800 42px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  drawTruncatedText(ctx, pilgrim.fullName, leftX, bodyTop + 76, leftW, 'left');
-
-  // Details Box
-  const boxY = bodyTop + 108;
-  const boxH = 346;
+  const boxY = bodyTop + 12;
+  const boxH = 442;
   ctx.fillStyle = '#f8fafc';
   roundRectPath(ctx, leftX, boxY, leftW, boxH, 24);
   ctx.fill();
@@ -161,19 +151,27 @@ export async function renderIdCardToPngBlob(
   ctx.stroke();
 
   const rowPadX = 26;
-  const row1Y = boxY + 76;
-  const row2Y = boxY + 190;
-  const row3Y = boxY + 304;
+  const nameY = boxY + 76;
+  const row1Y = boxY + 184;
+  const row2Y = boxY + 292;
+  const row3Y = boxY + 400;
 
   // Dividers
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(leftX + rowPadX, boxY + 118);
-  ctx.lineTo(leftX + leftW - rowPadX, boxY + 118);
-  ctx.moveTo(leftX + rowPadX, boxY + 232);
-  ctx.lineTo(leftX + leftW - rowPadX, boxY + 232);
+  ctx.moveTo(leftX + rowPadX, boxY + 114);
+  ctx.lineTo(leftX + leftW - rowPadX, boxY + 114);
+  ctx.moveTo(leftX + rowPadX, boxY + 224);
+  ctx.lineTo(leftX + leftW - rowPadX, boxY + 224);
+  ctx.moveTo(leftX + rowPadX, boxY + 332);
+  ctx.lineTo(leftX + leftW - rowPadX, boxY + 332);
   ctx.stroke();
+
+  // Row 0: Devotee Name inside the box
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 38px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  drawTruncatedText(ctx, pilgrim.fullName, leftX + rowPadX, nameY, leftW - rowPadX * 2, 'left');
 
   // Row 1: Age
   ctx.fillStyle = '#475569';
