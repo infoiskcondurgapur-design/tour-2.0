@@ -1595,7 +1595,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
         onClose={() => setShowBadgesModal(false)}
         registrations={scopedRegistrations}
         tour={currentTourObj}
-        tourName={tourFilter !== 'ALL' ? tourFilter : (scopedRegistrations[0]?.tourName || 'All Tours')}
+        tours={tours}
+        tourName={tourFilter !== 'ALL' ? tourFilter : 'All Tours'}
       />
 
       {/* WhatsApp Broadcast Kit Modal */}

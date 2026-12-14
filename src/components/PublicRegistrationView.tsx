@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { PassengerRegistration, Tour, SeatType, SEAT_TYPE_OPTIONS, BERTH_PREFERENCE_OPTIONS, BerthPreference } from '../types';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
+import { buildPilgrimQrPayload } from '../utils/qrPayload';
+import { QRCodeSVG } from 'qrcode.react';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
 import { ThemeToggle } from '../context/ThemeContext';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
@@ -414,16 +416,27 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
                   </div>
                 </div>
 
-                <div className="sm:text-right bg-slate-950/80 sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-0 border-slate-800">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Registration Pass ID
-                  </span>
-                  <span className="font-mono font-black text-lg sm:text-xl text-orange-400">
-                    {completedRegistration.registrationNumber}
-                  </span>
-                  <span className="text-[10px] text-slate-500 block">
-                    Date: {completedRegistration.registrationDate}
-                  </span>
+                <div className="flex items-center gap-3 sm:justify-end bg-slate-950/80 sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-0 border-slate-800">
+                  <div className="sm:text-right">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Registration Pass ID
+                    </span>
+                    <span className="font-mono font-black text-lg sm:text-xl text-orange-400">
+                      {completedRegistration.registrationNumber}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block">
+                      Date: {completedRegistration.registrationDate}
+                    </span>
+                  </div>
+                  <div className="bg-white p-1.5 rounded-xl border border-slate-300 flex-shrink-0">
+                    <QRCodeSVG
+                      value={buildPilgrimQrPayload(completedRegistration, currentTourObj)}
+                      size={56}
+                      level="M"
+                      bgColor="#ffffff"
+                      fgColor="#0f172a"
+                    />
+                  </div>
                 </div>
               </div>
 

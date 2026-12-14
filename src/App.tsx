@@ -38,6 +38,7 @@ import { ToursView } from './components/ToursView';
 import { SeatAllocationView } from './components/SeatAllocationView';
 import { ExpensesView } from './components/ExpensesView';
 import { PublicRegistrationView } from './components/PublicRegistrationView';
+import { PilgrimBadgesModal } from './components/PilgrimBadgesModal';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { ThemeToggle } from './context/ThemeContext';
 import { 
@@ -116,6 +117,7 @@ export function App() {
   });
 
   const [selectedTour, setSelectedTour] = useState<string>('ALL');
+  const [showGlobalIdCardsModal, setShowGlobalIdCardsModal] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [dbStatus, setDbStatus] = useState<'connected' | 'syncing' | 'offline' | 'needs_setup'>('syncing');
   const [showDbModal, setShowDbModal] = useState(false);
@@ -728,6 +730,7 @@ export function App() {
           passengersCount={registrations.length}
           allocatedSeatsCount={allocatedSeatsCount}
           expensesCount={expensesCount}
+          onOpenIdCards={() => setShowGlobalIdCardsModal(true)}
         />
       </div>
 
@@ -754,6 +757,10 @@ export function App() {
               passengersCount={registrations.length}
               allocatedSeatsCount={allocatedSeatsCount}
               expensesCount={expensesCount}
+              onOpenIdCards={() => {
+                setMobileMenuOpen(false);
+                setShowGlobalIdCardsModal(true);
+              }}
             />
           </div>
         </div>
@@ -2171,6 +2178,16 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
           </div>
         )}
+
+        {/* Global ID Cards with QR Modal */}
+        <PilgrimBadgesModal
+          isOpen={showGlobalIdCardsModal}
+          onClose={() => setShowGlobalIdCardsModal(false)}
+          registrations={tourFilteredRegistrations}
+          tour={selectedTourObj}
+          tours={tours}
+          tourName={selectedTour === 'ALL' ? 'All Tours' : selectedTour}
+        />
       </div>
     </div>
   );

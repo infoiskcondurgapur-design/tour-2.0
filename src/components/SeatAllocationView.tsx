@@ -2300,6 +2300,7 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
         onClose={() => setShowBadgesModal(false)}
         registrations={tourPilgrims}
         tour={tours.find(t => (t.name || '').toLowerCase() === (selectedTourName || '').toLowerCase()) || null}
+        tours={tours}
         tourName={selectedTourName}
       />
 

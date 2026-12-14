@@ -272,4 +272,21 @@ html.day-mode #registration-slip {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
+  /* When printing ID badges from the portal, hide the underlying app shell completely */
+  body.printing-badges #root {
+    display: none !important;
+  }
+
+  body.printing-badges .pilgrim-badges-portal {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+  }
 }
