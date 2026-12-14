@@ -124,12 +124,12 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
     }
     document.body.classList.add('printing-badges');
 
-    // Enforce A4 Landscape page size during badge printing so 2x2 cards of 106mm x 82mm fit cleanly
+    // Enforce A4 Portrait page size during badge printing so 2x4 cards of 94mm x 64mm fit cleanly (8 per page)
     let styleEl = document.getElementById('badges-page-size') as HTMLStyleElement | null;
     if (!styleEl) {
       styleEl = document.createElement('style');
       styleEl.id = 'badges-page-size';
-      styleEl.textContent = '@page { size: A4 landscape; margin: 8mm; }';
+      styleEl.textContent = '@page { size: A4 portrait; margin: 6mm; }';
       document.head.appendChild(styleEl);
     }
 
@@ -259,7 +259,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                Scannable QR ID cards ({selectedTourFilter === 'ALL' ? 'All Tours' : selectedTourFilter}) • Size: 106mm × 82mm (4 per A4 Landscape)
+                Scannable QR ID cards ({selectedTourFilter === 'ALL' ? 'All Tours' : selectedTourFilter}) • Size: 94mm × 64mm (8 per A4 Portrait)
               </p>
             </div>
           </div>
@@ -270,7 +270,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
               onClick={handleBulkExportPngZip}
               disabled={badgePilgrims.length === 0 || !!exportProgress}
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
-              title="Download every ID card (106mm × 82mm @ 300 DPI) as PNG files in a ZIP"
+              title="Download every ID card (94mm × 64mm @ 300 DPI) as PNG files in a ZIP"
             >
               {exportProgress ? (
                 <>
@@ -441,45 +441,45 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                 return (
                   <div
                     key={pilgrim.id}
-                    className={`w-full sm:w-[106mm] sm:h-[82mm] print:w-[106mm] print:h-[82mm] flex-shrink-0 box-border bg-slate-900 print:bg-white border-2 ${
+                    className={`w-full sm:w-[94mm] sm:h-[64mm] print:w-[94mm] print:h-[64mm] flex-shrink-0 box-border bg-slate-900 print:bg-white border-2 ${
                       isSelected ? 'ring-2 ring-orange-400 border-orange-400' : themeStyles.border
-                    } rounded-2xl overflow-hidden shadow-lg print:shadow-none flex flex-col justify-between print:break-inside-avoid print:page-break-inside-avoid ${
+                    } rounded-xl overflow-hidden shadow-lg print:shadow-none flex flex-col justify-between print:break-inside-avoid print:page-break-inside-avoid ${
                       !isIncludedInPrint ? 'print:hidden' : ''
                     }`}
                   >
                     {/* Badge Top Header */}
-                    <div className={`${themeStyles.headerBg} px-4 py-2.5 flex items-center justify-between`}>
+                    <div className={`${themeStyles.headerBg} px-3 py-1.5 flex items-center justify-between`}>
                       <div className="min-w-0">
-                        <div className="font-extrabold text-[12px] uppercase tracking-wider leading-tight">
+                        <div className="font-extrabold text-[11px] uppercase tracking-wider leading-tight">
                           ISKCON DURGAPUR YATRA
                         </div>
-                        <div className="text-[10px] opacity-90 truncate max-w-[210px]">
+                        <div className="text-[9px] opacity-90 truncate max-w-[180px]">
                           {pilgrim.tourName}
                         </div>
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/25 uppercase">
+                        <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/25 uppercase">
                           PASS #{pilgrim.registrationNumber}
                         </span>
                       </div>
                     </div>
 
                     {/* Badge Body - Clean Name, Age, Leader, Emergency Contact + QR */}
-                    <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex-1 min-w-0 space-y-2">
+                    <div className="px-3 py-2 flex-1 flex flex-col justify-between gap-1 min-h-0">
+                      <div className="flex items-center justify-between gap-2.5 min-h-0">
+                        <div className="flex-1 min-w-0 space-y-1.5">
                           <div>
-                            <span className="text-[9px] text-slate-500 uppercase font-bold tracking-wider block">
+                            <span className="text-[8px] text-slate-500 uppercase font-bold tracking-wider block leading-none">
                               Pilgrim Name
                             </span>
-                            <h3 className="font-extrabold text-base sm:text-lg text-white print:text-black tracking-tight leading-tight truncate">
+                            <h3 className="font-extrabold text-sm sm:text-[15px] text-white print:text-black tracking-tight leading-tight truncate mt-0.5">
                               {pilgrim.fullName}
                             </h3>
                           </div>
 
-                          <div className="grid grid-cols-1 gap-1.5 bg-slate-950/60 print:bg-slate-50 p-2.5 rounded-xl border border-slate-800/80 print:border-slate-200 text-xs">
+                          <div className="grid grid-cols-1 gap-1 bg-slate-950/60 print:bg-slate-50 p-2 rounded-lg border border-slate-800/80 print:border-slate-200 text-[11px]">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] text-slate-400 print:text-slate-600 uppercase font-semibold">
+                              <span className="text-[9px] text-slate-400 print:text-slate-600 uppercase font-semibold">
                                 Age:
                               </span>
                               <strong className="text-slate-200 print:text-black font-bold">
@@ -487,8 +487,8 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                               </strong>
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[10px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                            <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                              <span className="text-[9px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
                                 Leader:
                               </span>
                               <strong className={`${themeStyles.accentText} truncate`}>
@@ -496,10 +496,10 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                               </strong>
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[10px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-1 flex-shrink-0">
-                                <Phone className="w-3 h-3" />
-                                <span>Emergency:</span>
+                            <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                              <span className="text-[9px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-1 flex-shrink-0">
+                                <Phone className="w-2.5 h-2.5" />
+                                <span>Emerg:</span>
                               </span>
                               <strong className="font-mono text-rose-300 print:text-rose-800 font-bold">
                                 {pilgrim.emergencyPhone || pilgrim.phoneNumber || '—'}
@@ -509,23 +509,23 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                         </div>
 
                         {/* Real Scannable QR Code */}
-                        <div className="flex flex-col items-center justify-center bg-white p-2.5 rounded-xl border border-slate-300 flex-shrink-0 shadow-xs">
+                        <div className="flex flex-col items-center justify-center bg-white p-1.5 rounded-lg border border-slate-300 flex-shrink-0 shadow-xs">
                           <QRCodeSVG
                             id={`qr-svg-${pilgrim.id}`}
                             value={qrValue}
-                            size={116}
+                            size={96}
                             level="M"
                             bgColor="#ffffff"
                             fgColor="#0f172a"
                           />
-                          <span className="text-[8px] font-mono font-bold text-slate-700 tracking-wider mt-1 uppercase">
+                          <span className="text-[7px] font-mono font-bold text-slate-700 tracking-wider mt-0.5 uppercase leading-none">
                             SCAN PASS
                           </span>
                         </div>
                       </div>
 
                       {/* Screen-only Card Actions */}
-                      <div className="flex items-center justify-end gap-1.5 print:hidden pt-1 border-t border-slate-800/50">
+                      <div className="flex items-center justify-end gap-1 print:hidden pt-1 border-t border-slate-800/50">
                           <button
                             type="button"
                             onClick={() => toggleSelectId(pilgrim.id)}
@@ -542,7 +542,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                             type="button"
                             onClick={() => handleDownloadCardPng(pilgrim)}
                             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
-                            title="Download ID Card PNG (106mm × 82mm)"
+                            title="Download ID Card PNG (94mm × 64mm)"
                           >
                             <Download className="w-3.5 h-3.5 text-emerald-400" />
                           </button>

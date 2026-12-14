@@ -68,16 +68,16 @@ function drawTruncatedText(
 }
 
 /**
- * Renders a pilgrim's ID card at exact 106mm x 82mm @ 300 DPI (1252 x 969 px)
+ * Renders a pilgrim's ID card at exact 94mm x 64mm @ 300 DPI (1110 x 756 px)
  * as a crisp PNG Blob using the rendered QR SVG element.
  */
 export async function renderIdCardToPngBlob(
   pilgrim: PassengerRegistration,
   theme: BadgeTheme
 ): Promise<Blob> {
-  // 106mm x 82mm @ 300 DPI: (106 / 25.4) * 300 = 1252px, (82 / 25.4) * 300 = 969px
-  const W = 1252;
-  const H = 969;
+  // 94mm x 64mm @ 300 DPI: (94 / 25.4) * 300 = 1110px, (64 / 25.4) * 300 = 756px
+  const W = 1110;
+  const H = 756;
   const palette = THEME_PALETTES[theme];
 
   const canvas = document.createElement('canvas');
@@ -90,7 +90,7 @@ export async function renderIdCardToPngBlob(
 
   // Outer card clip
   ctx.save();
-  roundRectPath(ctx, 4, 4, W - 8, H - 8, 40);
+  roundRectPath(ctx, 4, 4, W - 8, H - 8, 34);
   ctx.clip();
 
   // Crisp white card background
@@ -98,7 +98,7 @@ export async function renderIdCardToPngBlob(
   ctx.fillRect(0, 0, W, H);
 
   // Top Header Gradient
-  const headerH = 178;
+  const headerH = 136;
   const headerGrad = ctx.createLinearGradient(0, 0, W, 0);
   headerGrad.addColorStop(0, palette.headerFrom);
   headerGrad.addColorStop(1, palette.headerTo);
@@ -107,110 +107,110 @@ export async function renderIdCardToPngBlob(
 
   // Header Left Text: ISKCON DURGAPUR YATRA + Tour Name
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 36px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  drawTruncatedText(ctx, 'ISKCON DURGAPUR YATRA', 48, 76, 760, 'left');
+  ctx.font = '800 30px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  drawTruncatedText(ctx, 'ISKCON DURGAPUR YATRA', 40, 58, 660, 'left');
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-  ctx.font = '600 28px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  drawTruncatedText(ctx, pilgrim.tourName || 'Yatra', 48, 126, 760, 'left');
+  ctx.font = '600 24px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  drawTruncatedText(ctx, pilgrim.tourName || 'Yatra', 40, 100, 660, 'left');
 
   // Header Right Pill: PASS #REG-xxxx
   const passText = `PASS #${pilgrim.registrationNumber}`;
-  ctx.font = '700 26px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const passWidth = Math.min(340, ctx.measureText(passText).width + 44);
-  const passX = W - 48 - passWidth;
-  const passY = 58;
-  const passH = 60;
+  ctx.font = '700 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const passWidth = Math.min(310, ctx.measureText(passText).width + 38);
+  const passX = W - 40 - passWidth;
+  const passY = 42;
+  const passH = 52;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-  roundRectPath(ctx, passX, passY, passWidth, passH, 14);
+  roundRectPath(ctx, passX, passY, passWidth, passH, 12);
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
   ctx.textBaseline = 'middle';
-  drawTruncatedText(ctx, passText, passX + passWidth / 2, passY + passH / 2 + 1, passWidth - 20, 'center');
+  drawTruncatedText(ctx, passText, passX + passWidth / 2, passY + passH / 2 + 1, passWidth - 16, 'center');
   ctx.textBaseline = 'alphabetic';
 
   // Body Area
-  const bodyTop = headerH + 44;
-  const qrBoxSize = 420;
-  const qrBoxX = W - 48 - qrBoxSize;
-  const qrBoxY = bodyTop + 14;
-  const qrBoxH = 490;
+  const bodyTop = headerH + 34;
+  const qrBoxSize = 376;
+  const qrBoxX = W - 40 - qrBoxSize;
+  const qrBoxY = bodyTop + 12;
+  const qrBoxH = 442;
 
   // Left Column (Name + Details Box)
-  const leftX = 48;
-  const leftW = qrBoxX - leftX - 40;
+  const leftX = 40;
+  const leftW = qrBoxX - leftX - 32;
 
   ctx.fillStyle = '#64748b';
-  ctx.font = '700 24px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 20px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('PILGRIM NAME', leftX, bodyTop + 28);
+  ctx.fillText('PILGRIM NAME', leftX, bodyTop + 24);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '800 50px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  drawTruncatedText(ctx, pilgrim.fullName, leftX, bodyTop + 92, leftW, 'left');
+  ctx.font = '800 42px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  drawTruncatedText(ctx, pilgrim.fullName, leftX, bodyTop + 76, leftW, 'left');
 
   // Details Box
-  const boxY = bodyTop + 132;
-  const boxH = 372;
+  const boxY = bodyTop + 108;
+  const boxH = 346;
   ctx.fillStyle = '#f8fafc';
-  roundRectPath(ctx, leftX, boxY, leftW, boxH, 28);
+  roundRectPath(ctx, leftX, boxY, leftW, boxH, 24);
   ctx.fill();
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  const rowPadX = 32;
-  const row1Y = boxY + 86;
-  const row2Y = boxY + 206;
-  const row3Y = boxY + 324;
+  const rowPadX = 26;
+  const row1Y = boxY + 76;
+  const row2Y = boxY + 190;
+  const row3Y = boxY + 304;
 
   // Dividers
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(leftX + rowPadX, boxY + 132);
-  ctx.lineTo(leftX + leftW - rowPadX, boxY + 132);
-  ctx.moveTo(leftX + rowPadX, boxY + 252);
-  ctx.lineTo(leftX + leftW - rowPadX, boxY + 252);
+  ctx.moveTo(leftX + rowPadX, boxY + 118);
+  ctx.lineTo(leftX + leftW - rowPadX, boxY + 118);
+  ctx.moveTo(leftX + rowPadX, boxY + 232);
+  ctx.lineTo(leftX + leftW - rowPadX, boxY + 232);
   ctx.stroke();
 
   // Row 1: Age
   ctx.fillStyle = '#475569';
-  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('AGE:', leftX + rowPadX, row1Y);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 28px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   const ageLabel = pilgrim.age !== undefined ? `${pilgrim.age} yrs` : '—';
-  drawTruncatedText(ctx, ageLabel, leftX + leftW - rowPadX, row1Y, leftW - 180, 'right');
+  drawTruncatedText(ctx, ageLabel, leftX + leftW - rowPadX, row1Y, leftW - 150, 'right');
 
   // Row 2: Leader
   ctx.fillStyle = '#475569';
-  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('LEADER:', leftX + rowPadX, row2Y);
 
   ctx.fillStyle = palette.accent;
-  ctx.font = '800 30px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   const leaderLabel = pilgrim.leaderName || '—';
-  drawTruncatedText(ctx, leaderLabel, leftX + leftW - rowPadX, row2Y, leftW - 210, 'right');
+  drawTruncatedText(ctx, leaderLabel, leftX + leftW - rowPadX, row2Y, leftW - 180, 'right');
 
   // Row 3: Emergency
   ctx.fillStyle = '#be123c';
-  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('EMERGENCY:', leftX + rowPadX, row3Y);
 
   ctx.fillStyle = '#9f1239';
-  ctx.font = '800 34px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '800 30px ui-monospace, SFMono-Regular, Menlo, monospace';
   const emergLabel = pilgrim.emergencyPhone || pilgrim.phoneNumber || '—';
-  drawTruncatedText(ctx, emergLabel, leftX + leftW - rowPadX, row3Y, leftW - 260, 'right');
+  drawTruncatedText(ctx, emergLabel, leftX + leftW - rowPadX, row3Y, leftW - 220, 'right');
 
   // Right Column: QR Box
   ctx.fillStyle = '#ffffff';
-  roundRectPath(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxH, 28);
+  roundRectPath(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxH, 24);
   ctx.fill();
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 3;
@@ -226,9 +226,9 @@ export async function renderIdCardToPngBlob(
     await new Promise<void>((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
-        const qrDrawSize = 360;
+        const qrDrawSize = 324;
         const qrDrawX = qrBoxX + (qrBoxSize - qrDrawSize) / 2;
-        const qrDrawY = qrBoxY + 28;
+        const qrDrawY = qrBoxY + 24;
         ctx.drawImage(img, qrDrawX, qrDrawY, qrDrawSize, qrDrawSize);
         URL.revokeObjectURL(url);
         resolve();
@@ -242,12 +242,12 @@ export async function renderIdCardToPngBlob(
   }
 
   ctx.fillStyle = '#334155';
-  ctx.font = '800 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '800 22px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('SCAN PASS', qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxH - 34);
+  ctx.fillText('SCAN PASS', qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxH - 28);
 
   // Bottom Colored Accent Bar
-  const barH = 18;
+  const barH = 14;
   const barGrad = ctx.createLinearGradient(0, 0, W, 0);
   barGrad.addColorStop(0, '#f97316');
   barGrad.addColorStop(0.5, '#fbbf24');
@@ -258,7 +258,7 @@ export async function renderIdCardToPngBlob(
   ctx.restore();
 
   // Outer Border Stroke
-  roundRectPath(ctx, 4, 4, W - 8, H - 8, 40);
+  roundRectPath(ctx, 4, 4, W - 8, H - 8, 34);
   ctx.strokeStyle = palette.border;
   ctx.lineWidth = 6;
   ctx.stroke();
