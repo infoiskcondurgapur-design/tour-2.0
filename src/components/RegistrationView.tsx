@@ -32,6 +32,7 @@ import {
 } from '../types';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
+import { detectGenderFromName } from '../utils/genderDetector';
 
 interface RegistrationViewProps {
   registrations: PassengerRegistration[];
@@ -70,7 +71,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   // Form State
   const [fullName, setFullName] = useState('');
   const [leaderName, setLeaderName] = useState('');
-  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Male');
+  const [gender, setGender] = useState<'Male' | 'Female'>('Male');
+  const [genderManuallySet, setGenderManuallySet] = useState(false);
+  const [genderAutoDetected, setGenderAutoDetected] = useState(false);
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [age, setAge] = useState<number | ''>(45);
   const [seatNumber, setSeatNumber] = useState('');
@@ -209,6 +212,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     setBloodGroup('');
     setDateOfBirth('');
     setAge(45);
+    setGender('Male');
+    setGenderManuallySet(false);
+    setGenderAutoDetected(false);
     setSeatNumber('');
     setPaidAmount(0);
     setNotes('');
@@ -285,6 +291,19 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     }
 
     commitRegistration(newReg, keepGroup);
+  };
+
+  const handleFullNameChange = (value: string) => {
+    setFullName(value);
+    if (!genderManuallySet) {
+      const detected = detectGenderFromName(value);
+      if (detected) {
+        setGender(detected);
+        setGenderAutoDetected(true);
+      } else {
+        setGenderAutoDetected(false);
+      }
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -534,7 +553,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 type="text"
                 required
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => handleFullNameChange(e.target.value)}
                 placeholder="e.g. Gouranga Das Adhikari"
                 className={inputCls}
               />
@@ -563,24 +582,32 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               </datalist>
             </div>
 
-            {/* Interactive Gender Pills */}
+            {/* Interactive Gender Pills (Male & Female only) */}
             <div className="sm:col-span-2">
-              <label className="block text-slate-300 font-semibold mb-1.5 text-xs">
-                Gender *
+              <label className="block text-slate-300 font-semibold mb-1.5 text-xs flex items-center justify-between">
+                <span>Gender *</span>
+                {genderAutoDetected && (
+                  <span className="text-[10px] text-emerald-400 font-semibold">
+                    ✨ Auto-detected
+                  </span>
+                )}
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {(
                   [
                     { value: 'Male', label: 'Male (পুরুষ)' },
                     { value: 'Female', label: 'Female (মহিলা)' },
-                    { value: 'Other', label: 'Other' },
                   ] as const
                 ).map(g => (
                   <button
                     type="button"
                     key={g.value}
-                    onClick={() => setGender(g.value)}
-                    className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    onClick={() => {
+                      setGender(g.value);
+                      setGenderManuallySet(true);
+                      setGenderAutoDetected(false);
+                    }}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       gender === g.value
                         ? 'bg-orange-500/20 text-orange-400 border-orange-500 shadow-xs'
                         : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'

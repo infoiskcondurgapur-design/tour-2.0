@@ -26,6 +26,7 @@ import {
 import { PassengerRegistration, Tour, SeatType, SEAT_TYPE_OPTIONS, BERTH_PREFERENCE_OPTIONS, BerthPreference } from '../types';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
 import { buildPilgrimQrPayload } from '../utils/qrPayload';
+import { detectGenderFromName } from '../utils/genderDetector';
 import { QRCodeSVG } from 'qrcode.react';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
 import { ThemeToggle } from '../context/ThemeContext';
@@ -86,7 +87,8 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
   const [fullName, setFullName] = useState('');
   const [leaderName, setLeaderName] = useState('');
   const [spiritualName, setSpiritualName] = useState('');
-  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Male');
+  const [gender, setGender] = useState<'Male' | 'Female'>('Male');
+  const [genderManuallySet, setGenderManuallySet] = useState(false);
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [age, setAge] = useState<number | ''>('');
   const [seatType, setSeatType] = useState<SeatType>('Sleeper Class (SL)');
@@ -703,7 +705,14 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
                         type="text"
                         required
                         value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFullName(val);
+                          if (!genderManuallySet) {
+                            const detected = detectGenderFromName(val);
+                            if (detected) setGender(detected);
+                          }
+                        }}
                         placeholder="e.g. Ramesh Chandra Sharma"
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 text-sm focus:outline-none focus:border-orange-500"
                       />
@@ -745,12 +754,14 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
                       <label className="block text-slate-300 font-semibold mb-1">Gender *</label>
                       <select
                         value={gender}
-                        onChange={(e) => setGender(e.target.value as 'Male' | 'Female' | 'Other')}
+                        onChange={(e) => {
+                          setGender(e.target.value as 'Male' | 'Female');
+                          setGenderManuallySet(true);
+                        }}
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 text-sm focus:outline-none focus:border-orange-500"
                       >
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
+                        <option value="Male">Male (পুরুষ)</option>
+                        <option value="Female">Female (মহিলা)</option>
                       </select>
                     </div>
 

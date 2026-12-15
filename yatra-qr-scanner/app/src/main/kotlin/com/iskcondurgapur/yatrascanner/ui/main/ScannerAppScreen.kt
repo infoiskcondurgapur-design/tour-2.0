@@ -36,6 +36,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
@@ -50,7 +53,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -121,7 +123,7 @@ fun ScannerAppScreen() {
     val checkInRepo = remember { CheckInRepository(context) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    var activeSession by remember { mutableStateOf(CheckInSession.LUNCH) }
+    var activeSession by remember { mutableStateOf(CheckInSession.CHECK_IN) }
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -557,12 +559,18 @@ private fun ScannedOutcomeView(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isDuplicate) {
-                            "ALREADY TAKEN: ${session.label.uppercase()}!"
+                            when (session) {
+                                CheckInSession.CHECK_IN -> "ALREADY CHECKED IN!"
+                                CheckInSession.CHECK_OUT -> "ALREADY CHECKED OUT!"
+                                CheckInSession.CLASS -> "ALREADY MARKED: CLASS!"
+                                else -> "ALREADY TAKEN: ${session.label.uppercase()}!"
+                            }
                         } else {
-                            if (session == CheckInSession.CLASS) {
-                                "ATTENDANCE MARKED"
-                            } else {
-                                "${session.label.uppercase()} PRASADAM MARKED"
+                            when (session) {
+                                CheckInSession.CHECK_IN -> "CHECK-IN SUCCESSFUL"
+                                CheckInSession.CHECK_OUT -> "CHECK-OUT SUCCESSFUL"
+                                CheckInSession.CLASS -> "ATTENDANCE MARKED"
+                                else -> "${session.label.uppercase()} PRASADAM MARKED"
                             }
                         },
                         fontWeight = FontWeight.ExtraBold,
@@ -583,7 +591,7 @@ private fun ScannedOutcomeView(
                 if (!isDuplicate) {
                     TextButton(onClick = onUndo) {
                         Icon(
-                            imageVector = Icons.Rounded.Undo,
+                            imageVector = Icons.AutoMirrored.Rounded.Undo,
                             contentDescription = "Undo",
                             tint = SlateMuted,
                             modifier = Modifier.size(16.dp)
@@ -658,15 +666,30 @@ private fun ScannedOutcomeView(
                         DetailRow("Emergency", record.emergencyPhone, isEmergency = true)
                     }
 
-                    // Today's Full Prasadam & Class Attendance Status Grid
+                    // Today's Full Check-In/Out, Prasadam & Class Status Grid
                     Text(
-                        text = "TODAY'S PRASADAM & CLASS STATUS",
+                        text = "TODAY'S CHECK-IN, PRASADAM & CLASS STATUS",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = SlateMuted,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SessionStatusTile(
+                                session = CheckInSession.CHECK_IN,
+                                timeMillis = outcome.todayStatuses[CheckInSession.CHECK_IN],
+                                modifier = Modifier.weight(1f)
+                            )
+                            SessionStatusTile(
+                                session = CheckInSession.CHECK_OUT,
+                                timeMillis = outcome.todayStatuses[CheckInSession.CHECK_OUT],
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -779,7 +802,7 @@ private fun SessionStatusTile(
                     color = if (isDone) EmeraldVerified else SlateInk
                 )
                 Text(
-                    text = if (isDone) "Done • ${formatTimeShort(timeMillis!!)}" else "Pending",
+                    text = if (timeMillis != null) "Done • ${formatTimeShort(timeMillis)}" else "Pending",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDone) EmeraldVerified else SlateMuted
@@ -865,11 +888,12 @@ private fun RecordsHistoryView(
             .fillMaxSize()
             .background(WhitePure)
     ) {
-        // Today's 4-Session Counter Strip
+        // Today's 6-Session Counter Strip (scrollable)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(OrangeSoft)
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -878,7 +902,7 @@ private fun RecordsHistoryView(
                 val isSelected = sessionFilter == session
                 Surface(
                     onClick = { onSessionFilterChange(if (isSelected) null else session) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(78.dp),
                     color = if (isSelected) OrangePrimary else WhitePure,
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, if (isSelected) OrangePrimary else OrangeBorder)
@@ -1069,6 +1093,8 @@ private fun RecordsHistoryView(
 
 private fun sessionIcon(session: CheckInSession): ImageVector {
     return when (session) {
+        CheckInSession.CHECK_IN -> Icons.AutoMirrored.Rounded.Login
+        CheckInSession.CHECK_OUT -> Icons.AutoMirrored.Rounded.Logout
         CheckInSession.BREAKFAST -> Icons.Rounded.FreeBreakfast
         CheckInSession.LUNCH -> Icons.Rounded.LunchDining
         CheckInSession.DINNER -> Icons.Rounded.DinnerDining

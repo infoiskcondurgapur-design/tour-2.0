@@ -8,6 +8,8 @@ import java.util.Date
 import java.util.Locale
 
 enum class CheckInSession(val label: String, val actionTitle: String) {
+    CHECK_IN("Check-In", "Yatra / Gate Check-In"),
+    CHECK_OUT("Check-Out", "Yatra / Gate Check-Out"),
     BREAKFAST("Breakfast", "Breakfast Prasadam"),
     LUNCH("Lunch", "Lunch Prasadam"),
     DINNER("Dinner", "Dinner Prasadam"),
@@ -15,7 +17,7 @@ enum class CheckInSession(val label: String, val actionTitle: String) {
 
     companion object {
         fun fromName(name: String): CheckInSession {
-            return entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LUNCH
+            return entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: CHECK_IN
         }
     }
 }
