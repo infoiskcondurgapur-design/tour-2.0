@@ -23,6 +23,7 @@ import {
   Ticket,
   Camera,
   Upload,
+  Images,
 } from 'lucide-react';
 import {
   PassengerRegistration,
@@ -35,6 +36,7 @@ import {
 } from '../types';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
 import { IdCardScannerModal } from './IdCardScannerModal';
+import { BulkRegistrationModal } from './BulkRegistrationModal';
 import { ParsedIdCardData } from '../utils/idCardOcr';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
 import {
@@ -115,6 +117,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const [idScannerOpen, setIdScannerOpen] = useState(false);
   const [idScannerMode, setIdScannerMode] = useState<'camera' | 'upload'>('upload');
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -504,6 +507,15 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             >
               <Upload className="w-4 h-4 text-orange-400" />
               <span>Upload ID</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBulkUploadOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-md shadow-emerald-600/20"
+              title="Bulk upload multiple ID cards or a CSV sheet"
+            >
+              <Images className="w-4 h-4" />
+              <span>Bulk Upload</span>
             </button>
             <button
               type="button"
@@ -1162,6 +1174,29 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         initialMode={idScannerMode}
         onClose={() => setIdScannerOpen(false)}
         onApplyExtracted={handleApplyIdCardData}
+      />
+
+      {/* Bulk Upload Modal (Multiple IDs OCR + CSV Import) */}
+      <BulkRegistrationModal
+        isOpen={bulkUploadOpen}
+        onClose={() => setBulkUploadOpen(false)}
+        tours={tours}
+        existingRegistrations={registrations}
+        onBulkAddRegistrations={(regs) => {
+          regs.forEach(r => onAddRegistration(r));
+          if (regs.length > 0) {
+            const totalPaid = regs.reduce((s, r) => s + r.paidAmount, 0);
+            const totalDue = regs.reduce((s, r) => s + r.dueAmount, 0);
+            showAutoDismissSuccessPopup({
+              regNumber: `${regs.length} PASSES`,
+              fullName: `${regs.length} Devotees Registered`,
+              tourName: regs[0].tourName,
+              paidAmount: totalPaid,
+              dueAmount: totalDue,
+              keepGroup: false,
+            });
+          }
+        }}
       />
     </div>
   );
