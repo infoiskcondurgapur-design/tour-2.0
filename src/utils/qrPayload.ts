@@ -1,4 +1,4 @@
-import { PassengerRegistration, Tour } from '../types';
+import { PassengerRegistration, Tour, DEFAULT_EMERGENCY_PHONES } from '../types';
 import { extractBerthNumber, getIndianRailwaysBerthType } from './railway';
 
 /**
@@ -48,9 +48,7 @@ export function buildPilgrimQrPayload(
   if (pilgrim.bloodGroup) {
     lines.push(`Blood: ${pilgrim.bloodGroup}`);
   }
-  if (pilgrim.emergencyPhone) {
-    lines.push(`Emerg: ${pilgrim.emergencyPhone}`);
-  }
+  lines.push(`Emerg: ${DEFAULT_EMERGENCY_PHONES}`);
   lines.push(`Status: ${(pilgrim.status || 'unpaid').toUpperCase()}`);
 
   return lines.join('\n');

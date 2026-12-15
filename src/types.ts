@@ -38,6 +38,8 @@ export interface Tour {
   notes?: string;
 }
 
+export const DEFAULT_EMERGENCY_PHONES = '+919563786224 / +9194345 51909';
+
 export type GenderType = 'Male' | 'Female' | 'Other';
 
 export type SeatType = 

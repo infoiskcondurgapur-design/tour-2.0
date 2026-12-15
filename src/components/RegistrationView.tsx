@@ -29,6 +29,7 @@ import {
   SEAT_TYPE_OPTIONS,
   BERTH_PREFERENCE_OPTIONS,
   BerthPreference,
+  DEFAULT_EMERGENCY_PHONES,
 } from '../types';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
@@ -83,7 +84,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [boardingStation, setBoardingStation] = useState(tours[0]?.boardingStation || 'Durgapur (DGR)');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
-  const [emergencyPhone, setEmergencyPhone] = useState('');
+  const [emergencyPhone, setEmergencyPhone] = useState(DEFAULT_EMERGENCY_PHONES);
   const [bloodGroup, setBloodGroup] = useState('');
   const [address, setAddress] = useState('');
   const [tourName, setTourName] = useState(tours[0]?.name || '');
@@ -208,7 +209,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     setFullName('');
     setPhoneNumber('');
     setWhatsappNumber('');
-    setEmergencyPhone('');
+    setEmergencyPhone(DEFAULT_EMERGENCY_PHONES);
     setBloodGroup('');
     setDateOfBirth('');
     setAge(45);

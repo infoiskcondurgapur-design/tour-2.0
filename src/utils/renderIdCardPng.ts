@@ -1,4 +1,4 @@
-import { PassengerRegistration } from '../types';
+import { PassengerRegistration, DEFAULT_EMERGENCY_PHONES } from '../types';
 
 export type BadgeTheme = 'saffron' | 'royal' | 'gold';
 
@@ -197,14 +197,14 @@ export async function renderIdCardToPngBlob(
 
   // Row 3: Emergency
   ctx.fillStyle = '#be123c';
-  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 20px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('EMERGENCY:', leftX + rowPadX, row3Y);
+  ctx.fillText('EMERG:', leftX + rowPadX, row3Y);
 
   ctx.fillStyle = '#9f1239';
-  ctx.font = '800 30px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const emergLabel = pilgrim.emergencyPhone || pilgrim.phoneNumber || '—';
-  drawTruncatedText(ctx, emergLabel, leftX + leftW - rowPadX, row3Y, leftW - 220, 'right');
+  ctx.font = '800 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const emergLabel = DEFAULT_EMERGENCY_PHONES;
+  drawTruncatedText(ctx, emergLabel, leftX + leftW - rowPadX, row3Y, leftW - 140, 'right');
 
   // Right Column: QR Box
   ctx.fillStyle = '#ffffff';

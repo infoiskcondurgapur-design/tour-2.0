@@ -16,7 +16,7 @@ import {
   FolderArchive,
   Loader2,
 } from 'lucide-react';
-import { PassengerRegistration, Tour } from '../types';
+import { PassengerRegistration, Tour, DEFAULT_EMERGENCY_PHONES } from '../types';
 import { buildPilgrimQrPayload } from '../utils/qrPayload';
 import { renderIdCardToPngBlob } from '../utils/renderIdCardPng';
 
@@ -493,13 +493,13 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                               </strong>
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[9px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-1 flex-shrink-0">
+                            <div className="flex items-center justify-between gap-1.5 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                              <span className="text-[8.5px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-0.5 flex-shrink-0">
                                 <Phone className="w-2.5 h-2.5" />
                                 <span>Emerg:</span>
                               </span>
-                              <strong className="font-mono text-rose-300 print:text-rose-800 font-bold">
-                                {pilgrim.emergencyPhone || pilgrim.phoneNumber || '—'}
+                              <strong className="font-mono text-[9.5px] text-rose-300 print:text-rose-800 font-bold text-right leading-tight">
+                                {DEFAULT_EMERGENCY_PHONES}
                               </strong>
                             </div>
                           </div>
