@@ -290,3 +290,68 @@ html.day-mode #registration-slip {
     height: auto !important;
   }
 }
+
+/* =========================================================================
+   SUCCESS POPUP CHECKMARK ANIMATIONS
+   ========================================================================= */
+@keyframes popupSpringIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.75) translateY(16px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes checkmarkCircleDraw {
+  0% {
+    stroke-dashoffset: 166;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes checkmarkTickDraw {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes popupProgressShrink {
+  0% {
+    width: 100%;
+  }
+  100% {
+    width: 0%;
+  }
+}
+
+.animate-popup-spring {
+  animation: popupSpringIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-check-circle {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  animation: checkmarkCircleDraw 0.45s cubic-bezier(0.65, 0, 0.45, 1) 0.08s forwards;
+}
+
+.animate-check-tick {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: checkmarkTickDraw 0.32s cubic-bezier(0.65, 0, 0.45, 1) 0.42s forwards;
+}
+
+.animate-popup-progress {
+  animation: popupProgressShrink 2.4s linear forwards;
+}

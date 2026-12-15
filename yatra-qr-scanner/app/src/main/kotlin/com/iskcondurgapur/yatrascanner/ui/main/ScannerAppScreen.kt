@@ -1,0 +1,1110 @@
+package com.iskcondurgapur.yatrascanner.ui.main
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.DinnerDining
+import androidx.compose.material.icons.rounded.FlashlightOff
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.FreeBreakfast
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LunchDining
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.iskcondurgapur.yatrascanner.data.CheckInRecord
+import com.iskcondurgapur.yatrascanner.data.CheckInRepository
+import com.iskcondurgapur.yatrascanner.data.CheckInSession
+import com.iskcondurgapur.yatrascanner.data.QrPassParser
+import com.iskcondurgapur.yatrascanner.data.ScanCheckInOutcome
+import com.iskcondurgapur.yatrascanner.ui.scanner.QrCameraPreview
+import com.iskcondurgapur.yatrascanner.ui.theme.EmeraldSoft
+import com.iskcondurgapur.yatrascanner.ui.theme.EmeraldVerified
+import com.iskcondurgapur.yatrascanner.ui.theme.OrangeBorder
+import com.iskcondurgapur.yatrascanner.ui.theme.OrangeContainer
+import com.iskcondurgapur.yatrascanner.ui.theme.OrangeDeep
+import com.iskcondurgapur.yatrascanner.ui.theme.OrangePrimary
+import com.iskcondurgapur.yatrascanner.ui.theme.OrangeSoft
+import com.iskcondurgapur.yatrascanner.ui.theme.RoseEmergency
+import com.iskcondurgapur.yatrascanner.ui.theme.RoseSoft
+import com.iskcondurgapur.yatrascanner.ui.theme.SlateInk
+import com.iskcondurgapur.yatrascanner.ui.theme.SlateLightBorder
+import com.iskcondurgapur.yatrascanner.ui.theme.SlateMuted
+import com.iskcondurgapur.yatrascanner.ui.theme.WhitePure
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScannerAppScreen() {
+    val context = LocalContext.current
+    val checkInRepo = remember { CheckInRepository(context) }
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var activeSession by remember { mutableStateOf(CheckInSession.LUNCH) }
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var torchEnabled by remember { mutableStateOf(false) }
+    var scanOutcome by remember { mutableStateOf<ScanCheckInOutcome?>(null) }
+    var records by remember { mutableStateOf(checkInRepo.loadAllRecords()) }
+    var historySessionFilter by remember { mutableStateOf<CheckInSession?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val todayKey = remember { checkInRepo.todayDateKey() }
+    val todayRecords = remember(records, todayKey) {
+        records.filter { it.dateKey == todayKey }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    val dialPhone: (String) -> Unit = { phone ->
+        val clean = phone.filter { it.isDigit() || it == '+' }
+        if (clean.isNotEmpty()) {
+            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean"))
+            context.startActivity(intent)
+        }
+    }
+
+    val handleQrDetected: (String) -> Unit = { raw ->
+        if (scanOutcome == null) {
+            val parsed = QrPassParser.parse(raw)
+            val outcome = checkInRepo.processScan(parsed, activeSession, todayKey)
+            records = checkInRepo.loadAllRecords()
+            scanOutcome = outcome
+            triggerFeedback(context, isDuplicate = outcome.alreadyTaken)
+        }
+    }
+
+    Scaffold(
+        containerColor = WhitePure,
+        topBar = {
+            CenterAlignedTopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = OrangePrimary,
+                    titleContentColor = WhitePure
+                ),
+                title = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "Yatra QR Scanner",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp
+                        )
+                        Text(
+                            text = "ISKCON DURGAPUR • Today: ${todayRecords.size} Check-ins",
+                            fontSize = 11.sp,
+                            color = WhitePure.copy(alpha = 0.92f),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                },
+                actions = {
+                    if (selectedTab == 0 && hasCameraPermission && scanOutcome == null) {
+                        IconButton(onClick = { torchEnabled = !torchEnabled }) {
+                            Icon(
+                                imageVector = if (torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+                                contentDescription = "Toggle Flashlight",
+                                tint = WhitePure
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar(
+                containerColor = WhitePure,
+                tonalElevation = 0.dp
+            ) {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR") },
+                    label = { Text("Scan QR", fontWeight = FontWeight.Bold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = OrangePrimary,
+                        selectedTextColor = OrangePrimary,
+                        indicatorColor = OrangeContainer,
+                        unselectedIconColor = SlateMuted,
+                        unselectedTextColor = SlateMuted
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Rounded.History, contentDescription = "Records") },
+                    label = { Text("Records (${todayRecords.size})", fontWeight = FontWeight.Bold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = OrangePrimary,
+                        selectedTextColor = OrangePrimary,
+                        indicatorColor = OrangeContainer,
+                        unselectedIconColor = SlateMuted,
+                        unselectedTextColor = SlateMuted
+                    )
+                )
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(WhitePure)
+        ) {
+            if (selectedTab == 0) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // 4 Session Selector Pills (Breakfast, Lunch, Dinner, Class)
+                    if (scanOutcome == null) {
+                        SessionSelectorBar(
+                            activeSession = activeSession,
+                            todayRecords = todayRecords,
+                            onSelectSession = { activeSession = it }
+                        )
+                    }
+
+                    if (!hasCameraPermission) {
+                        CameraPermissionPrompt(
+                            onRequestPermission = {
+                                permissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        )
+                    } else if (scanOutcome == null) {
+                        ScannerLiveView(
+                            activeSession = activeSession,
+                            torchEnabled = torchEnabled,
+                            onToggleTorch = { torchEnabled = !torchEnabled },
+                            onQrDetected = handleQrDetected
+                        )
+                    } else {
+                        val outcome = scanOutcome!!
+                        ScannedOutcomeView(
+                            outcome = outcome,
+                            onCallPhone = dialPhone,
+                            onUndo = {
+                                if (!outcome.alreadyTaken) {
+                                    records = checkInRepo.undoRecord(outcome.record.id)
+                                }
+                                scanOutcome = null
+                            },
+                            onScanNext = {
+                                scanOutcome = null
+                            }
+                        )
+                    }
+                }
+            } else {
+                RecordsHistoryView(
+                    todayRecords = todayRecords,
+                    allRecords = records,
+                    sessionFilter = historySessionFilter,
+                    onSessionFilterChange = { historySessionFilter = it },
+                    searchQuery = searchQuery,
+                    onSearchChange = { searchQuery = it },
+                    onClearAll = {
+                        records = checkInRepo.clearAll()
+                    },
+                    onSelectRecord = { rec ->
+                        val passData = QrPassParser.parse(rec.rawText, rec.timestampMillis)
+                        val statuses = checkInRepo.getTodayStatusesForPass(records, rec.passKey, todayKey)
+                        scanOutcome = ScanCheckInOutcome(
+                            record = rec,
+                            passData = passData,
+                            alreadyTaken = true,
+                            previousTimeMillis = rec.timestampMillis,
+                            todayStatuses = statuses
+                        )
+                        selectedTab = 0
+                    },
+                    onCallPhone = dialPhone
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionSelectorBar(
+    activeSession: CheckInSession,
+    todayRecords: List<CheckInRecord>,
+    onSelectSession: (CheckInSession) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(OrangeSoft)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CheckInSession.entries.forEach { session ->
+            val isSelected = session == activeSession
+            val count = todayRecords.count { it.session == session }
+            Surface(
+                onClick = { onSelectSession(session) },
+                color = if (isSelected) OrangePrimary else WhitePure,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    color = if (isSelected) OrangePrimary else OrangeBorder
+                ),
+                shadowElevation = if (isSelected) 2.dp else 0.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = sessionIcon(session),
+                        contentDescription = null,
+                        tint = if (isSelected) WhitePure else OrangePrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = session.label,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = if (isSelected) WhitePure else SlateInk
+                    )
+                    Surface(
+                        color = if (isSelected) WhitePure.copy(alpha = 0.25f) else OrangeSoft,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = count.toString(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSelected) WhitePure else OrangeDeep,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraPermissionPrompt(onRequestPermission: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = OrangeSoft,
+            modifier = Modifier.size(88.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.QrCodeScanner,
+                    contentDescription = null,
+                    tint = OrangePrimary,
+                    modifier = Modifier.size(44.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = "Camera Permission Needed",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = SlateInk
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Allow camera access to scan Pilgrim ID QR codes for Prasadam and Class attendance.",
+            fontSize = 14.sp,
+            color = SlateMuted,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = onRequestPermission,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = OrangePrimary,
+                contentColor = WhitePure
+            ),
+            shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)
+        ) {
+            Text("Allow Camera", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+    }
+}
+
+@Composable
+private fun ScannerLiveView(
+    activeSession: CheckInSession,
+    torchEnabled: Boolean,
+    onToggleTorch: () -> Unit,
+    onQrDetected: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WhitePure)
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(16.dp)
+                .clip(RoundedCornerShape(24.dp))
+        ) {
+            QrCameraPreview(
+                isScanningActive = true,
+                torchEnabled = torchEnabled,
+                onQrDetected = onQrDetected,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 14.dp),
+            colors = CardDefaults.cardColors(containerColor = OrangeSoft),
+            border = BorderStroke(1.dp, OrangeBorder),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Scanning: ${activeSession.actionTitle}",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp,
+                        color = OrangeDeep
+                    )
+                    Text(
+                        text = "Checks & marks automatically • 100% offline",
+                        fontSize = 12.sp,
+                        color = SlateMuted
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                OutlinedButton(
+                    onClick = onToggleTorch,
+                    border = BorderStroke(1.dp, OrangePrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (torchEnabled) OrangePrimary else WhitePure,
+                        contentColor = if (torchEnabled) WhitePure else OrangePrimary
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+                        contentDescription = "Flash",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = if (torchEnabled) "ON" else "Flash",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScannedOutcomeView(
+    outcome: ScanCheckInOutcome,
+    onCallPhone: (String) -> Unit,
+    onUndo: () -> Unit,
+    onScanNext: () -> Unit
+) {
+    val record = outcome.record
+    val isDuplicate = outcome.alreadyTaken
+    val session = record.session
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Primary Result Banner: Green for Newly Marked, Rose/Orange Alert for Already Taken
+        Surface(
+            color = if (isDuplicate) RoseSoft else EmeraldSoft,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(
+                2.dp,
+                if (isDuplicate) RoseEmergency else EmeraldVerified
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (isDuplicate) Icons.Rounded.WarningAmber else Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = if (isDuplicate) RoseEmergency else EmeraldVerified,
+                    modifier = Modifier.size(34.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isDuplicate) {
+                            "ALREADY TAKEN: ${session.label.uppercase()}!"
+                        } else {
+                            if (session == CheckInSession.CLASS) {
+                                "ATTENDANCE MARKED"
+                            } else {
+                                "${session.label.uppercase()} PRASADAM MARKED"
+                            }
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        color = if (isDuplicate) RoseEmergency else EmeraldVerified
+                    )
+                    Text(
+                        text = if (isDuplicate) {
+                            "Already recorded today at ${formatTimeShort(outcome.previousTimeMillis ?: record.timestampMillis)}"
+                        } else {
+                            "Verified & marked at ${formatTimeShort(record.timestampMillis)}"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDuplicate) RoseEmergency else SlateInk
+                    )
+                }
+                if (!isDuplicate) {
+                    TextButton(onClick = onUndo) {
+                        Icon(
+                            imageVector = Icons.Rounded.Undo,
+                            contentDescription = "Undo",
+                            tint = SlateMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Undo", color = SlateMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // Devotee Details Card (Orange & White)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = WhitePure),
+            border = BorderStroke(1.5.dp, OrangeBorder),
+            shape = RoundedCornerShape(20.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(OrangePrimary)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = record.fullName,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = WhitePure
+                        )
+                        if (record.tourName.isNotEmpty()) {
+                            Text(
+                                text = record.tourName,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = WhitePure.copy(alpha = 0.92f)
+                            )
+                        }
+                    }
+                    if (record.passNumber.isNotEmpty()) {
+                        Surface(
+                            color = WhitePure.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "#${record.passNumber}",
+                                color = WhitePure,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (record.leaderName.isNotEmpty()) {
+                        DetailRow("Group Leader", record.leaderName, highlight = true)
+                    }
+                    if (record.emergencyPhone.isNotEmpty()) {
+                        DetailRow("Emergency", record.emergencyPhone, isEmergency = true)
+                    }
+
+                    // Today's Full Prasadam & Class Attendance Status Grid
+                    Text(
+                        text = "TODAY'S PRASADAM & CLASS STATUS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SlateMuted,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SessionStatusTile(
+                                session = CheckInSession.BREAKFAST,
+                                timeMillis = outcome.todayStatuses[CheckInSession.BREAKFAST],
+                                modifier = Modifier.weight(1f)
+                            )
+                            SessionStatusTile(
+                                session = CheckInSession.LUNCH,
+                                timeMillis = outcome.todayStatuses[CheckInSession.LUNCH],
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SessionStatusTile(
+                                session = CheckInSession.DINNER,
+                                timeMillis = outcome.todayStatuses[CheckInSession.DINNER],
+                                modifier = Modifier.weight(1f)
+                            )
+                            SessionStatusTile(
+                                session = CheckInSession.CLASS,
+                                timeMillis = outcome.todayStatuses[CheckInSession.CLASS],
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Action Buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val callTarget = record.emergencyPhone.ifEmpty { record.phone }
+            if (callTarget.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { onCallPhone(callTarget) },
+                    modifier = Modifier.weight(1f),
+                    border = BorderStroke(1.5.dp, OrangePrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = WhitePure,
+                        contentColor = OrangePrimary
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(vertical = 14.dp)
+                ) {
+                    Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Call", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
+
+            Button(
+                onClick = onScanNext,
+                modifier = Modifier.weight(1.5f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OrangePrimary,
+                    contentColor = WhitePure
+                ),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(vertical = 14.dp)
+            ) {
+                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Scan Next", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionStatusTile(
+    session: CheckInSession,
+    timeMillis: Long?,
+    modifier: Modifier = Modifier
+) {
+    val isDone = timeMillis != null
+    Surface(
+        modifier = modifier,
+        color = if (isDone) EmeraldSoft else OrangeSoft.copy(alpha = 0.5f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(
+            1.dp,
+            if (isDone) EmeraldVerified.copy(alpha = 0.5f) else SlateLightBorder
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = sessionIcon(session),
+                contentDescription = null,
+                tint = if (isDone) EmeraldVerified else SlateMuted,
+                modifier = Modifier.size(18.dp)
+            )
+            Column {
+                Text(
+                    text = session.label,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDone) EmeraldVerified else SlateInk
+                )
+                Text(
+                    text = if (isDone) "Done • ${formatTimeShort(timeMillis!!)}" else "Pending",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isDone) EmeraldVerified else SlateMuted
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(
+    label: String,
+    value: String,
+    highlight: Boolean = false,
+    isEmergency: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                when {
+                    isEmergency -> RoseSoft
+                    highlight -> OrangeSoft
+                    else -> WhitePure
+                },
+                RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label.uppercase(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isEmergency) RoseEmergency else SlateMuted
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = when {
+                isEmergency -> RoseEmergency
+                highlight -> OrangeDeep
+                else -> SlateInk
+            },
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
+    }
+    HorizontalDivider(color = SlateLightBorder.copy(alpha = 0.6f))
+}
+
+@Composable
+private fun RecordsHistoryView(
+    todayRecords: List<CheckInRecord>,
+    allRecords: List<CheckInRecord>,
+    sessionFilter: CheckInSession?,
+    onSessionFilterChange: (CheckInSession?) -> Unit,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    onClearAll: () -> Unit,
+    onSelectRecord: (CheckInRecord) -> Unit,
+    onCallPhone: (String) -> Unit
+) {
+    val filtered = remember(allRecords, sessionFilter, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        allRecords.filter { rec ->
+            if (sessionFilter != null && rec.session != sessionFilter) return@filter false
+            if (q.isNotEmpty()) {
+                val match = rec.fullName.lowercase().contains(q) ||
+                    rec.passNumber.lowercase().contains(q) ||
+                    rec.leaderName.lowercase().contains(q)
+                if (!match) return@filter false
+            }
+            true
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WhitePure)
+    ) {
+        // Today's 4-Session Counter Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(OrangeSoft)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CheckInSession.entries.forEach { session ->
+                val count = todayRecords.count { it.session == session }
+                val isSelected = sessionFilter == session
+                Surface(
+                    onClick = { onSessionFilterChange(if (isSelected) null else session) },
+                    modifier = Modifier.weight(1f),
+                    color = if (isSelected) OrangePrimary else WhitePure,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, if (isSelected) OrangePrimary else OrangeBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = count.toString(),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSelected) WhitePure else OrangePrimary
+                        )
+                        Text(
+                            text = session.label,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) WhitePure else SlateMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // Search + Clear Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Search name, pass #, leader...", fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = OrangePrimary) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchChange("") }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = "Clear", tint = SlateMuted)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = OrangePrimary,
+                    unfocusedBorderColor = SlateLightBorder,
+                    focusedContainerColor = WhitePure,
+                    unfocusedContainerColor = OrangeSoft.copy(alpha = 0.4f)
+                )
+            )
+            if (allRecords.isNotEmpty()) {
+                IconButton(
+                    onClick = onClearAll,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(RoseSoft, RoundedCornerShape(14.dp))
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteSweep,
+                        contentDescription = "Clear All",
+                        tint = RoseEmergency
+                    )
+                }
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = null,
+                        tint = OrangeBorder,
+                        modifier = Modifier.size(52.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = if (allRecords.isEmpty()) "No Prasadam or Class Scans Yet" else "No Matching Records",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = SlateInk
+                    )
+                    Text(
+                        text = "Select Breakfast, Lunch, Dinner, or Class and scan IDs.",
+                        fontSize = 13.sp,
+                        color = SlateMuted,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filtered, key = { it.id }) { rec ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectRecord(rec) },
+                        colors = CardDefaults.cardColors(containerColor = WhitePure),
+                        border = BorderStroke(1.dp, OrangeBorder.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = OrangeSoft,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = sessionIcon(rec.session),
+                                        contentDescription = null,
+                                        tint = OrangePrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = rec.fullName,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = SlateInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (rec.passNumber.isNotEmpty()) {
+                                        Text(
+                                            text = "#${rec.passNumber}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = OrangePrimary,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${rec.session.label} • ${formatTimeShort(rec.timestampMillis)} (${rec.dateKey})",
+                                    fontSize = 11.sp,
+                                    color = SlateMuted
+                                )
+                            }
+                            val callNum = rec.emergencyPhone.ifEmpty { rec.phone }
+                            if (callNum.isNotEmpty()) {
+                                IconButton(onClick = { onCallPhone(callNum) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Call,
+                                        contentDescription = "Call",
+                                        tint = OrangePrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(12.dp)) }
+            }
+        }
+    }
+}
+
+private fun sessionIcon(session: CheckInSession): ImageVector {
+    return when (session) {
+        CheckInSession.BREAKFAST -> Icons.Rounded.FreeBreakfast
+        CheckInSession.LUNCH -> Icons.Rounded.LunchDining
+        CheckInSession.DINNER -> Icons.Rounded.DinnerDining
+        CheckInSession.CLASS -> Icons.Rounded.School
+    }
+}
+
+private fun formatTimeShort(millis: Long): String {
+    if (millis <= 0L) return ""
+    return SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(millis))
+}
+
+private fun triggerFeedback(context: Context, isDuplicate: Boolean) {
+    try {
+        val tone = if (isDuplicate) ToneGenerator.TONE_SUP_ERROR else ToneGenerator.TONE_PROP_BEEP
+        val duration = if (isDuplicate) 300 else 140
+        ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90).startTone(tone, duration)
+    } catch (_: Exception) {
+    }
+    try {
+        val ms = if (isDuplicate) 240L else 85L
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            vm?.defaultVibrator?.vibrate(
+                VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                v?.vibrate(ms)
+            }
+        }
+    } catch (_: Exception) {
+    }
+}
