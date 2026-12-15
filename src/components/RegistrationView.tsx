@@ -21,6 +21,8 @@ import {
   HeartPulse,
   UserCheck,
   Ticket,
+  Camera,
+  Upload,
 } from 'lucide-react';
 import {
   PassengerRegistration,
@@ -32,6 +34,8 @@ import {
   DEFAULT_EMERGENCY_PHONES,
 } from '../types';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
+import { IdCardScannerModal } from './IdCardScannerModal';
+import { ParsedIdCardData } from '../utils/idCardOcr';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
 import {
   detectGenderSmart,
@@ -109,6 +113,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [pendingRegData, setPendingRegData] = useState<PassengerRegistration | null>(null);
   const [pendingKeepGroup, setPendingKeepGroup] = useState(false);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
+  const [idScannerOpen, setIdScannerOpen] = useState(false);
+  const [idScannerMode, setIdScannerMode] = useState<'camera' | 'upload'>('upload');
 
   useEffect(() => {
     return () => {
@@ -331,6 +337,37 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     }
   };
 
+  const handleApplyIdCardData = (data: ParsedIdCardData) => {
+    if (data.fullName) {
+      setFullName(data.fullName);
+      if (!data.gender) {
+        const detected = detectGenderSmart(data.fullName, registrations);
+        if (detected) {
+          setGender(detected.gender);
+          setGenderAutoSource(detected.source);
+          setGenderManuallySet(false);
+        }
+      }
+    }
+    if (data.gender) {
+      setGender(data.gender);
+      setGenderManuallySet(true);
+      setGenderAutoSource(null);
+    }
+    if (data.dateOfBirth) {
+      setDateOfBirth(data.dateOfBirth);
+    }
+    if (data.age !== undefined) {
+      setAge(data.age);
+    }
+    if (data.phoneNumber && !phoneNumber.trim()) {
+      setPhoneNumber(data.phoneNumber);
+    }
+    if (data.address && !address.trim()) {
+      setAddress(data.address);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     handleProcessSubmit(false);
@@ -443,15 +480,41 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onNavigateToRoster}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-950/80 border border-slate-700/80 hover:border-orange-500/60 hover:bg-slate-800 text-slate-200 hover:text-white rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-md flex-shrink-0"
-          >
-            <Users className="w-4 h-4 text-orange-400" />
-            <span>Roster ({registrations.length})</span>
-            <ArrowRight className="w-4 h-4 text-slate-400" />
-          </button>
+          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setIdScannerMode('camera');
+                setIdScannerOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-md shadow-orange-500/20"
+              title="Capture Aadhaar / Voter / PAN with camera to auto-fill"
+            >
+              <Camera className="w-4 h-4" />
+              <span>Capture ID</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIdScannerMode('upload');
+                setIdScannerOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-slate-950/80 border border-orange-500/40 hover:border-orange-500 hover:bg-slate-800 text-orange-300 hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md"
+              title="Upload Aadhaar / Voter / PAN photo to auto-fill"
+            >
+              <Upload className="w-4 h-4 text-orange-400" />
+              <span>Upload ID</span>
+            </button>
+            <button
+              type="button"
+              onClick={onNavigateToRoster}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-950/80 border border-slate-700/80 hover:border-orange-500/60 hover:bg-slate-800 text-slate-200 hover:text-white rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-md"
+            >
+              <Users className="w-4 h-4 text-orange-400" />
+              <span>Roster ({registrations.length})</span>
+              <ArrowRight className="w-4 h-4 text-slate-400" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1091,6 +1154,14 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         }}
         viewExistingLabel="View in Roster"
         isDevoteePortal={false}
+      />
+
+      {/* ID Card OCR Capture & Upload Modal */}
+      <IdCardScannerModal
+        isOpen={idScannerOpen}
+        initialMode={idScannerMode}
+        onClose={() => setIdScannerOpen(false)}
+        onApplyExtracted={handleApplyIdCardData}
       />
     </div>
   );

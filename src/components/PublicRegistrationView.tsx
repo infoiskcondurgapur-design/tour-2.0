@@ -21,7 +21,9 @@ import {
   Info,
   AlertTriangle,
   Crown,
-  Train
+  Train,
+  Camera,
+  Upload,
 } from 'lucide-react';
 import { PassengerRegistration, Tour, SeatType, SEAT_TYPE_OPTIONS, BERTH_PREFERENCE_OPTIONS, BerthPreference } from '../types';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
@@ -31,6 +33,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
 import { ThemeToggle } from '../context/ThemeContext';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
+import { IdCardScannerModal } from './IdCardScannerModal';
+import { ParsedIdCardData } from '../utils/idCardOcr';
 
 interface PublicRegistrationViewProps {
   tours: Tour[];
@@ -99,6 +103,8 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
   const [sameAsCalling, setSameAsCalling] = useState(true);
   const [city, setCity] = useState('');
   const [fullAddress, setFullAddress] = useState('');
+  const [idScannerOpen, setIdScannerOpen] = useState(false);
+  const [idScannerMode, setIdScannerMode] = useState<'camera' | 'upload'>('upload');
   
   // Emergency Contact & Special Requests
   const [emergencyContactName, setEmergencyContactName] = useState('');
@@ -690,11 +696,37 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
 
                 {/* 2. PILGRIM PERSONAL DETAILS */}
                 <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-                  <div className="flex items-center gap-2 pb-3 border-b border-slate-800">
-                    <User className="w-5 h-5 text-orange-400" />
-                    <h3 className="font-extrabold text-white text-base">
-                      2. Devotee / Pilgrim Information
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <User className="w-5 h-5 text-orange-400" />
+                      <h3 className="font-extrabold text-white text-base">
+                        2. Devotee / Pilgrim Information
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIdScannerMode('camera');
+                          setIdScannerOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>Capture ID</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIdScannerMode('upload');
+                          setIdScannerOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-orange-400" />
+                        <span>Upload ID</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -1236,6 +1268,30 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
         }}
         viewExistingLabel="View My Registration Pass"
         isDevoteePortal={true}
+      />
+
+      {/* ID Card OCR Capture & Upload Modal */}
+      <IdCardScannerModal
+        isOpen={idScannerOpen}
+        initialMode={idScannerMode}
+        onClose={() => setIdScannerOpen(false)}
+        onApplyExtracted={(data: ParsedIdCardData) => {
+          if (data.fullName) {
+            setFullName(data.fullName);
+            if (!data.gender && !genderManuallySet) {
+              const detected = detectGenderSmart(data.fullName, registrations);
+              if (detected) setGender(detected.gender);
+            }
+          }
+          if (data.gender) {
+            setGender(data.gender);
+            setGenderManuallySet(true);
+          }
+          if (data.dateOfBirth) setDateOfBirth(data.dateOfBirth);
+          if (data.age !== undefined) setAge(data.age);
+          if (data.phoneNumber && !phoneNumber.trim()) setPhoneNumber(data.phoneNumber);
+          if (data.address && !fullAddress.trim()) setFullAddress(data.address);
+        }}
       />
 
       {/* Footer */}
