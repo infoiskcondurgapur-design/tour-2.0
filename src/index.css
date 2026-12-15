@@ -127,41 +127,52 @@ html.day-mode .text-slate-500 {
 }
 
 /* High-contrast status colors for day mode */
+html.day-mode .text-orange-300,
 html.day-mode .text-orange-400 {
-  color: #ea580c !important;
+  color: #c2410c !important;
 }
 
+html.day-mode .text-amber-200,
+html.day-mode .text-amber-300,
 html.day-mode .text-amber-400 {
-  color: #d97706 !important;
+  color: #b45309 !important;
 }
 
+html.day-mode .text-emerald-200,
+html.day-mode .text-emerald-300,
 html.day-mode .text-emerald-400 {
-  color: #059669 !important;
+  color: #047857 !important;
 }
 
+html.day-mode .text-rose-200,
+html.day-mode .text-rose-300,
 html.day-mode .text-rose-400 {
-  color: #e11d48 !important;
+  color: #be123c !important;
 }
 
+html.day-mode .text-sky-300,
+html.day-mode .text-sky-400,
 html.day-mode .text-cyan-400 {
-  color: #0284c7 !important;
+  color: #0369a1 !important;
 }
 
 html.day-mode .text-purple-400 {
   color: #7c3aed !important;
 }
 
-/* PRESERVE WHITE TEXT ON COLORED / GRADIENT BUTTONS & PILLS */
+/* PRESERVE WHITE TEXT ONLY ON SOLID COLORED / GRADIENT BUTTONS & PILLS (never /10 or /20 translucent boxes!) */
 html.day-mode [class*="bg-gradient-to-r from-orange-"],
 html.day-mode [class*="bg-gradient-to-r from-orange-"] *,
-html.day-mode [class*="bg-orange-500"],
-html.day-mode [class*="bg-orange-500"] *,
-html.day-mode [class*="bg-orange-600"],
-html.day-mode [class*="bg-orange-600"] *,
-html.day-mode [class*="bg-emerald-600"],
-html.day-mode [class*="bg-emerald-600"] *,
-html.day-mode [class*="bg-rose-500"],
-html.day-mode [class*="bg-rose-500"] *,
+html.day-mode .bg-orange-500,
+html.day-mode .bg-orange-500 *,
+html.day-mode .bg-orange-600,
+html.day-mode .bg-orange-600 *,
+html.day-mode .bg-emerald-600,
+html.day-mode .bg-emerald-600 *,
+html.day-mode .bg-rose-500,
+html.day-mode .bg-rose-500 *,
+html.day-mode .bg-rose-600,
+html.day-mode .bg-rose-600 *,
 html.day-mode button.bg-orange-500,
 html.day-mode button.bg-emerald-600,
 html.day-mode a.bg-emerald-600,
