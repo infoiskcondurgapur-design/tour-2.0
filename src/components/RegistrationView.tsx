@@ -33,7 +33,12 @@ import {
 } from '../types';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
-import { detectGenderFromName } from '../utils/genderDetector';
+import {
+  detectGenderSmart,
+  recordGenderCorrection,
+  learnGroupDefaults,
+  getGroupDefaults,
+} from '../utils/autoLearning';
 
 interface RegistrationViewProps {
   registrations: PassengerRegistration[];
@@ -74,7 +79,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [leaderName, setLeaderName] = useState('');
   const [gender, setGender] = useState<'Male' | 'Female'>('Male');
   const [genderManuallySet, setGenderManuallySet] = useState(false);
-  const [genderAutoDetected, setGenderAutoDetected] = useState(false);
+  const [genderAutoSource, setGenderAutoSource] = useState<'learned' | 'database' | 'builtin' | null>(null);
+  const [groupAutoFilled, setGroupAutoFilled] = useState(false);
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [age, setAge] = useState<number | ''>(45);
   const [seatNumber, setSeatNumber] = useState('');
@@ -193,6 +199,10 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   };
 
   const commitRegistration = (reg: PassengerRegistration, keepGroup: boolean = false) => {
+    // Auto-learn from every confirmed/corrected registration
+    recordGenderCorrection(reg.fullName, reg.gender);
+    learnGroupDefaults(reg);
+
     onAddRegistration(reg);
 
     // Trigger animated auto-dismissing checkmark popup
@@ -215,7 +225,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     setAge(45);
     setGender('Male');
     setGenderManuallySet(false);
-    setGenderAutoDetected(false);
+    setGenderAutoSource(null);
+    setGroupAutoFilled(false);
     setSeatNumber('');
     setPaidAmount(0);
     setNotes('');
@@ -297,13 +308,26 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const handleFullNameChange = (value: string) => {
     setFullName(value);
     if (!genderManuallySet) {
-      const detected = detectGenderFromName(value);
+      const detected = detectGenderSmart(value, registrations);
       if (detected) {
-        setGender(detected);
-        setGenderAutoDetected(true);
+        setGender(detected.gender);
+        setGenderAutoSource(detected.source);
       } else {
-        setGenderAutoDetected(false);
+        setGenderAutoSource(null);
       }
+    }
+  };
+
+  const handleLeaderNameChange = (value: string) => {
+    setLeaderName(value);
+    const defaults = getGroupDefaults(value, registrations);
+    if (defaults) {
+      if (defaults.boardingStation) setBoardingStation(defaults.boardingStation);
+      if (defaults.address && !address.trim()) setAddress(defaults.address);
+      if (defaults.seatType) setSeatType(defaults.seatType);
+      setGroupAutoFilled(true);
+    } else {
+      setGroupAutoFilled(false);
     }
   };
 
@@ -566,13 +590,15 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   <Crown className="w-3.5 h-3.5 text-amber-400" />
                   <span>Leader's Name (দলনেতা / লিডার)</span>
                 </span>
-                <span className="text-[10px] text-amber-400 font-normal">Optional</span>
+                <span className="text-[10px] text-amber-400 font-normal">
+                  {groupAutoFilled ? '🧠 Group defaults applied' : 'Optional'}
+                </span>
               </label>
               <input
                 type="text"
                 list="leaders-suggestion-list"
                 value={leaderName}
-                onChange={(e) => setLeaderName(e.target.value)}
+                onChange={(e) => handleLeaderNameChange(e.target.value)}
                 placeholder="e.g. HG Govinda Das / Ramesh Prabhu"
                 className={inputCls}
               />
@@ -587,9 +613,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             <div className="sm:col-span-2">
               <label className="block text-slate-300 font-semibold mb-1.5 text-xs flex items-center justify-between">
                 <span>Gender *</span>
-                {genderAutoDetected && (
+                {genderAutoSource && (
                   <span className="text-[10px] text-emerald-400 font-semibold">
-                    ✨ Auto-detected
+                    {genderAutoSource === 'learned' || genderAutoSource === 'database'
+                      ? '🧠 Learned'
+                      : '✨ Auto-detected'}
                   </span>
                 )}
               </label>
@@ -606,7 +634,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                     onClick={() => {
                       setGender(g.value);
                       setGenderManuallySet(true);
-                      setGenderAutoDetected(false);
+                      setGenderAutoSource(null);
                     }}
                     className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       gender === g.value

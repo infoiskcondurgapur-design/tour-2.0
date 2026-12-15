@@ -26,7 +26,7 @@ import {
 import { PassengerRegistration, Tour, SeatType, SEAT_TYPE_OPTIONS, BERTH_PREFERENCE_OPTIONS, BerthPreference } from '../types';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
 import { buildPilgrimQrPayload } from '../utils/qrPayload';
-import { detectGenderFromName } from '../utils/genderDetector';
+import { detectGenderSmart, recordGenderCorrection } from '../utils/autoLearning';
 import { QRCodeSVG } from 'qrcode.react';
 import { PwaInstallPrompt } from './PwaInstallPrompt';
 import { ThemeToggle } from '../context/ThemeContext';
@@ -200,6 +200,7 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
 
   const commitRegistration = (regData: PassengerRegistration) => {
     try {
+      recordGenderCorrection(regData.fullName, regData.gender);
       onAddRegistration(regData);
       setCompletedRegistration(regData);
       setShowDuplicateModal(false);
@@ -709,8 +710,8 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
                           const val = e.target.value;
                           setFullName(val);
                           if (!genderManuallySet) {
-                            const detected = detectGenderFromName(val);
-                            if (detected) setGender(detected);
+                            const detected = detectGenderSmart(val, registrations);
+                            if (detected) setGender(detected.gender);
                           }
                         }}
                         placeholder="e.g. Ramesh Chandra Sharma"
