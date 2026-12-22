@@ -88,10 +88,10 @@ class SupabaseRepository(context: Context) {
     suspend fun syncFromDatabase(): SyncResult = withContext(Dispatchers.IO) {
         try {
             val regJson = httpGet(
-                "$SUPABASE_URL/rest/v1/tour_registrations?select=id,registration_number,full_name,tour_name,phone_number,leader_name,seat_number,vehicle_name,status,agreed_fee,paid_amount,due_amount,notes&order=created_at.desc"
+                "$SUPABASE_URL/rest/v1/tour_registrations?select=*&order=created_at.desc"
             )
             val tourJson = httpGet(
-                "$SUPABASE_URL/rest/v1/tour_tours?select=id,name,code,default_fee,status&order=created_at.desc"
+                "$SUPABASE_URL/rest/v1/tour_tours?select=*&order=created_at.desc"
             )
 
             val registrations = parseRegistrationsJson(regJson)
@@ -135,7 +135,7 @@ class SupabaseRepository(context: Context) {
         return@withContext try {
             val encoded = URLEncoder.encode(normalized, "UTF-8")
             val json = httpGet(
-                "$SUPABASE_URL/rest/v1/tour_registrations?select=id,registration_number,full_name,tour_name,phone_number,leader_name,seat_number,vehicle_name,status,agreed_fee,paid_amount,due_amount,notes&registration_number=ilike.$encoded&limit=1"
+                "$SUPABASE_URL/rest/v1/tour_registrations?select=*&registration_number=ilike.$encoded&limit=1"
             )
             val found = parseRegistrationsJson(json).firstOrNull()
             if (found != null) {
@@ -188,6 +188,9 @@ class SupabaseRepository(context: Context) {
                 if (input.notes.trim().isNotEmpty()) {
                     noteParts.add(input.notes.trim())
                 }
+                if (input.leaderName.trim().isNotEmpty()) {
+                    noteParts.add("[Leader: ${input.leaderName.trim()}]")
+                }
                 if (input.photoBase64.isNotEmpty()) {
                     noteParts.add("[Photo: ${input.photoBase64}]")
                 }
@@ -197,7 +200,6 @@ class SupabaseRepository(context: Context) {
                     put("id", regId)
                     put("registration_number", regNumber)
                     put("full_name", input.fullName.trim())
-                    put("leader_name", input.leaderName.trim().ifEmpty { JSONObject.NULL })
                     put("gender", input.gender.ifEmpty { JSONObject.NULL })
                     put("age", input.age ?: JSONObject.NULL)
                     put("phone_number", input.phoneNumber.trim())
@@ -300,6 +302,13 @@ class SupabaseRepository(context: Context) {
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 val notesStr = obj.optString("notes").takeUnless { it == "null" } ?: ""
+                val directLeader = obj.optString("leader_name").takeUnless { it == "null" } ?: ""
+                val extractedLeader = if (directLeader.isNotEmpty()) {
+                    directLeader
+                } else {
+                    Regex("\\[Leader:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
+                        .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                }
                 val directPhoto = obj.optString("photo_url").takeUnless { it == "null" } ?: ""
                 val extractedPhoto = if (directPhoto.isNotEmpty()) {
                     directPhoto
@@ -314,7 +323,7 @@ class SupabaseRepository(context: Context) {
                         fullName = obj.optString("full_name"),
                         tourName = obj.optString("tour_name"),
                         phoneNumber = obj.optString("phone_number"),
-                        leaderName = obj.optString("leader_name").takeUnless { it == "null" } ?: "",
+                        leaderName = extractedLeader,
                         seatNumber = obj.optString("seat_number").takeUnless { it == "null" } ?: "",
                         vehicleName = obj.optString("vehicle_name").takeUnless { it == "null" } ?: "",
                         status = obj.optString("status", "unpaid"),
