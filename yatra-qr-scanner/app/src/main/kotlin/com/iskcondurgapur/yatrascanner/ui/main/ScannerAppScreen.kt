@@ -960,9 +960,6 @@ private fun ScannedOutcomeView(
                     if (record.leaderName.isNotEmpty()) {
                         DetailRow("Group Leader", record.leaderName, highlight = true)
                     }
-                    if (record.emergencyPhone.isNotEmpty()) {
-                        DetailRow("Emergency", record.emergencyPhone, isEmergency = true)
-                    }
 
                     // Today's Full Check-In/Out, Prasadam & Class Status Grid
                     Text(
@@ -1028,7 +1025,7 @@ private fun ScannedOutcomeView(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val callTarget = record.phone.ifEmpty { record.emergencyPhone }
+            val callTarget = record.phone
             if (callTarget.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { onCallPhone(callTarget) },
@@ -1556,7 +1553,7 @@ private fun RecordsHistoryView(
                                     color = SlateMuted
                                 )
                             }
-                            val callNum = rec.phone.ifEmpty { rec.emergencyPhone }
+                            val callNum = rec.phone
                             if (callNum.isNotEmpty()) {
                                 IconButton(onClick = { onCallPhone(callNum) }) {
                                     Icon(
