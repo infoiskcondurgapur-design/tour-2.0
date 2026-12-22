@@ -30,7 +30,7 @@ import {
   Layers,
   ArrowRight
 } from 'lucide-react';
-import { FinancialTransaction, TransactionType, PassengerRegistration, Tour, TourStatus, RefundStatus } from './types';
+import { FinancialTransaction, TransactionType, PassengerRegistration, Tour, TourStatus, RefundStatus, normalizeEmergencyPhones } from './types';
 import { Sidebar } from './components/Sidebar';
 import { RegistrationView } from './components/RegistrationView';
 import { PassengersRosterView } from './components/PassengersRosterView';
@@ -110,7 +110,12 @@ export function App() {
   const [registrations, setRegistrations] = useState<PassengerRegistration[]>(() => {
     try {
       const saved = localStorage.getItem(REG_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      if (!saved) return [];
+      const parsed: PassengerRegistration[] = JSON.parse(saved);
+      return parsed.map((reg) => ({
+        ...reg,
+        emergencyPhone: normalizeEmergencyPhones(reg.emergencyPhone),
+      }));
     } catch {
       return [];
     }

@@ -1,0 +1,53 @@
+name: Supabase Daily Keep-Alive
+
+on:
+  schedule:
+    # Runs every day at 03:00 UTC (08:30 AM IST)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ping Supabase database
+        env:
+          SECRET_URL: ${{ secrets.SUPABASE_URL }}
+          SECRET_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const src = fs.readFileSync("src/lib/supabase.ts", "utf8");
+            const urlMatch = src.match(/DEFAULT_URL\s*=\s*[^'\''"]*['\''"]([^'\''"]+)['\''"]/);
+            const keyMatch = src.match(/DEFAULT_KEY\s*=\s*[^'\''"]*['\''"]([^'\''"]+)['\''"]/);
+
+            const baseUrl = (process.env.SECRET_URL || (urlMatch && urlMatch[1]) || "").trim().replace(/\/+$/, "");
+            const apiKey = (process.env.SECRET_KEY || (keyMatch && keyMatch[1]) || "").trim();
+
+            if (!baseUrl || !apiKey) {
+              console.error("Missing Supabase URL or Anon Key.");
+              process.exit(1);
+            }
+
+            const endpoint = `${baseUrl}/rest/v1/tour_tours?select=id&limit=1`;
+            fetch(endpoint, {
+              headers: {
+                apikey: apiKey,
+                Authorization: `Bearer ${apiKey}`,
+              },
+            })
+              .then(async (res) => {
+                const body = await res.text();
+                console.log(`Status: ${res.status}, Response: ${body}`);
+                if (!res.ok) {
+                  process.exit(1);
+                }
+              })
+              .catch((err) => {
+                console.error("Keep-alive request failed:", err);
+                process.exit(1);
+              });
+          '

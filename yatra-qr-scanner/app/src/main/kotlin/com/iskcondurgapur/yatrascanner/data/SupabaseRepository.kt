@@ -1,0 +1,420 @@
+package com.iskcondurgapur.yatrascanner.data
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class RegisteredPass(
+    val id: String,
+    val registrationNumber: String,
+    val fullName: String,
+    val tourName: String,
+    val phoneNumber: String,
+    val leaderName: String = "",
+    val seatNumber: String = "",
+    val vehicleName: String = "",
+    val status: String = "unpaid",
+    val agreedFee: Double = 0.0,
+    val paidAmount: Double = 0.0,
+    val dueAmount: Double = 0.0,
+    val photoUrl: String = ""
+)
+
+data class TourInfo(
+    val id: String,
+    val name: String,
+    val code: String,
+    val defaultFee: Double,
+    val status: String
+)
+
+data class NewRegistrationInput(
+    val fullName: String,
+    val phoneNumber: String,
+    val whatsappNumber: String,
+    val gender: String,
+    val age: Int?,
+    val address: String,
+    val tourId: String,
+    val tourName: String,
+    val leaderName: String,
+    val agreedFee: Double,
+    val paidAmount: Double,
+    val paymentMethod: String,
+    val vehicleName: String,
+    val seatNumber: String,
+    val notes: String,
+    val photoBase64: String = ""
+)
+
+data class SyncResult(
+    val registrations: List<RegisteredPass>,
+    val tours: List<TourInfo>,
+    val fromNetwork: Boolean,
+    val errorMessage: String? = null
+)
+
+sealed interface CreateRegistrationResult {
+    data class Success(val pass: RegisteredPass) : CreateRegistrationResult
+    data class Error(val message: String) : CreateRegistrationResult
+}
+
+class SupabaseRepository(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun loadCachedRegistrations(): List<RegisteredPass> {
+        val raw = prefs.getString(KEY_REGISTRATIONS, null) ?: return emptyList()
+        return parseRegistrationsJson(raw)
+    }
+
+    fun loadCachedTours(): List<TourInfo> {
+        val raw = prefs.getString(KEY_TOURS, null) ?: return emptyList()
+        return parseToursJson(raw)
+    }
+
+    fun lastSyncMillis(): Long = prefs.getLong(KEY_LAST_SYNC, 0L)
+
+    suspend fun syncFromDatabase(): SyncResult = withContext(Dispatchers.IO) {
+        try {
+            val regJson = httpGet(
+                "$SUPABASE_URL/rest/v1/tour_registrations?select=id,registration_number,full_name,tour_name,phone_number,leader_name,seat_number,vehicle_name,status,agreed_fee,paid_amount,due_amount,notes&order=created_at.desc"
+            )
+            val tourJson = httpGet(
+                "$SUPABASE_URL/rest/v1/tour_tours?select=id,name,code,default_fee,status&order=created_at.desc"
+            )
+
+            val registrations = parseRegistrationsJson(regJson)
+            val tours = parseToursJson(tourJson)
+
+            prefs.edit()
+                .putString(KEY_REGISTRATIONS, regJson)
+                .putString(KEY_TOURS, tourJson)
+                .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
+                .apply()
+
+            SyncResult(
+                registrations = registrations,
+                tours = tours,
+                fromNetwork = true
+            )
+        } catch (e: Exception) {
+            SyncResult(
+                registrations = loadCachedRegistrations(),
+                tours = loadCachedTours(),
+                fromNetwork = false,
+                errorMessage = e.localizedMessage ?: "Network error"
+            )
+        }
+    }
+
+    /**
+     * Verifies if a scanned passNumber exists in the database.
+     * Checks local synced cache first; if not found, performs a live Supabase lookup.
+     */
+    suspend fun verifyPassInDatabase(passNumber: String): RegisteredPass? = withContext(Dispatchers.IO) {
+        val normalized = normalizePassNumber(passNumber)
+        if (normalized.isEmpty()) return@withContext null
+
+        val cached = loadCachedRegistrations().firstOrNull {
+            normalizePassNumber(it.registrationNumber) == normalized
+        }
+        if (cached != null) return@withContext cached
+
+        // Fallback to live lookup in case this devotee registered moments ago
+        return@withContext try {
+            val encoded = URLEncoder.encode(normalized, "UTF-8")
+            val json = httpGet(
+                "$SUPABASE_URL/rest/v1/tour_registrations?select=id,registration_number,full_name,tour_name,phone_number,leader_name,seat_number,vehicle_name,status,agreed_fee,paid_amount,due_amount,notes&registration_number=ilike.$encoded&limit=1"
+            )
+            val found = parseRegistrationsJson(json).firstOrNull()
+            if (found != null) {
+                val updated = listOf(found) + loadCachedRegistrations()
+                saveRegistrationsToCache(updated)
+            }
+            found
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun createRegistration(input: NewRegistrationInput): CreateRegistrationResult =
+        withContext(Dispatchers.IO) {
+            try {
+                // Fetch latest registration_numbers to avoid duplicate REG-xxxx
+                val existingNumbers = try {
+                    val raw = httpGet("$SUPABASE_URL/rest/v1/tour_registrations?select=registration_number")
+                    val arr = JSONArray(raw)
+                    (0 until arr.length()).mapNotNull { i ->
+                        arr.optJSONObject(i)?.optString("registration_number")
+                    }
+                } catch (_: Exception) {
+                    loadCachedRegistrations().map { it.registrationNumber }
+                }
+
+                val maxNum = existingNumbers.mapNotNull { regNum ->
+                    regNum.removePrefix("REG-").removePrefix("#").toIntOrNull()
+                }.maxOrNull() ?: (1000 + existingNumbers.size)
+
+                val nextNumber = maxOf(maxNum + 1, 1000 + existingNumbers.size + 1)
+                val regNumber = "REG-$nextNumber"
+                val nowMillis = System.currentTimeMillis()
+                val regId = "reg-$nowMillis"
+                val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMillis))
+                val updatedAtIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }.format(Date(nowMillis))
+
+                val agreed = input.agreedFee.coerceAtLeast(0.0)
+                val paid = input.paidAmount.coerceAtLeast(0.0)
+                val due = (agreed - paid).coerceAtLeast(0.0)
+                val status = when {
+                    agreed > 0 && paid >= agreed -> "paid"
+                    paid > 0 -> "partial"
+                    else -> "unpaid"
+                }
+
+                val noteParts = mutableListOf<String>()
+                if (input.notes.trim().isNotEmpty()) {
+                    noteParts.add(input.notes.trim())
+                }
+                if (input.photoBase64.isNotEmpty()) {
+                    noteParts.add("[Photo: ${input.photoBase64}]")
+                }
+                val combinedNotes = noteParts.joinToString(" | ")
+
+                val payload = JSONObject().apply {
+                    put("id", regId)
+                    put("registration_number", regNumber)
+                    put("full_name", input.fullName.trim())
+                    put("leader_name", input.leaderName.trim().ifEmpty { JSONObject.NULL })
+                    put("gender", input.gender.ifEmpty { JSONObject.NULL })
+                    put("age", input.age ?: JSONObject.NULL)
+                    put("phone_number", input.phoneNumber.trim())
+                    put("whatsapp_number", input.whatsappNumber.trim().ifEmpty { JSONObject.NULL })
+                    put("address", input.address.trim().ifEmpty { JSONObject.NULL })
+                    put("tour_name", input.tourName.trim())
+                    put("registration_date", todayIso)
+                    put("agreed_fee", agreed)
+                    put("paid_amount", paid)
+                    put("due_amount", due)
+                    put("refund_amount", 0)
+                    put("refund_status", "not_refunded")
+                    put("payment_method", input.paymentMethod.ifEmpty { "Cash" })
+                    put("seat_number", input.seatNumber.trim().ifEmpty { JSONObject.NULL })
+                    put("vehicle_name", input.vehicleName.trim().ifEmpty { JSONObject.NULL })
+                    put("notes", combinedNotes.ifEmpty { JSONObject.NULL })
+                    put("status", status)
+                    put("updated_at", updatedAtIso)
+                }
+
+                val responseBody = httpPost(
+                    "$SUPABASE_URL/rest/v1/tour_registrations",
+                    payload.toString()
+                )
+
+                // Record initial payment transaction if paid > 0
+                if (paid > 0) {
+                    val txPayload = JSONObject().apply {
+                        put("id", "tx-${nowMillis + 1}")
+                        put("type", "income")
+                        put("tour_id", input.tourId.ifEmpty { "unknown" })
+                        put("tour_name", input.tourName.trim())
+                        put("party_name", input.fullName.trim())
+                        put("category", "Tour Registration")
+                        put("amount", paid)
+                        put("date", todayIso)
+                        put("payment_method", input.paymentMethod.ifEmpty { "Cash" })
+                        put("notes", "Registration #$regNumber initial installment (Mobile App)")
+                        put("status", "completed")
+                        put("updated_at", updatedAtIso)
+                    }
+                    try {
+                        httpPost("$SUPABASE_URL/rest/v1/tour_transactions", txPayload.toString())
+                    } catch (_: Exception) {
+                        // Registration already succeeded; don't fail overall UX if transaction log fails
+                    }
+                }
+
+                val created = parseRegistrationsJson(responseBody).firstOrNull() ?: RegisteredPass(
+                    id = regId,
+                    registrationNumber = regNumber,
+                    fullName = input.fullName.trim(),
+                    tourName = input.tourName.trim(),
+                    phoneNumber = input.phoneNumber.trim(),
+                    leaderName = input.leaderName.trim(),
+                    seatNumber = input.seatNumber.trim(),
+                    vehicleName = input.vehicleName.trim(),
+                    status = status,
+                    agreedFee = agreed,
+                    paidAmount = paid,
+                    dueAmount = due,
+                    photoUrl = input.photoBase64
+                )
+
+                val updatedCache = listOf(created) + loadCachedRegistrations().filterNot { it.id == created.id }
+                saveRegistrationsToCache(updatedCache)
+
+                CreateRegistrationResult.Success(created)
+            } catch (e: Exception) {
+                CreateRegistrationResult.Error(e.localizedMessage ?: "Failed to save registration")
+            }
+        }
+
+    private fun saveRegistrationsToCache(list: List<RegisteredPass>) {
+        val arr = JSONArray()
+        for (item in list) {
+            arr.put(JSONObject().apply {
+                put("id", item.id)
+                put("registration_number", item.registrationNumber)
+                put("full_name", item.fullName)
+                put("tour_name", item.tourName)
+                put("phone_number", item.phoneNumber)
+                put("leader_name", item.leaderName)
+                put("seat_number", item.seatNumber)
+                put("vehicle_name", item.vehicleName)
+                put("status", item.status)
+                put("agreed_fee", item.agreedFee)
+                put("paid_amount", item.paidAmount)
+                put("due_amount", item.dueAmount)
+                put("photo_url", item.photoUrl)
+            })
+        }
+        prefs.edit().putString(KEY_REGISTRATIONS, arr.toString()).apply()
+    }
+
+    private fun parseRegistrationsJson(raw: String): List<RegisteredPass> {
+        return try {
+            val arr = JSONArray(raw)
+            val list = ArrayList<RegisteredPass>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val notesStr = obj.optString("notes").takeUnless { it == "null" } ?: ""
+                val directPhoto = obj.optString("photo_url").takeUnless { it == "null" } ?: ""
+                val extractedPhoto = if (directPhoto.isNotEmpty()) {
+                    directPhoto
+                } else {
+                    Regex("\\[Photo:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
+                        .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                }
+                list.add(
+                    RegisteredPass(
+                        id = obj.optString("id"),
+                        registrationNumber = obj.optString("registration_number"),
+                        fullName = obj.optString("full_name"),
+                        tourName = obj.optString("tour_name"),
+                        phoneNumber = obj.optString("phone_number"),
+                        leaderName = obj.optString("leader_name").takeUnless { it == "null" } ?: "",
+                        seatNumber = obj.optString("seat_number").takeUnless { it == "null" } ?: "",
+                        vehicleName = obj.optString("vehicle_name").takeUnless { it == "null" } ?: "",
+                        status = obj.optString("status", "unpaid"),
+                        agreedFee = obj.optDouble("agreed_fee", 0.0),
+                        paidAmount = obj.optDouble("paid_amount", 0.0),
+                        dueAmount = obj.optDouble("due_amount", 0.0),
+                        photoUrl = extractedPhoto
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun parseToursJson(raw: String): List<TourInfo> {
+        return try {
+            val arr = JSONArray(raw)
+            val list = ArrayList<TourInfo>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                list.add(
+                    TourInfo(
+                        id = obj.optString("id"),
+                        name = obj.optString("name"),
+                        code = obj.optString("code"),
+                        defaultFee = obj.optDouble("default_fee", 0.0),
+                        status = obj.optString("status", "planning")
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun httpGet(urlStr: String): String {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 10000
+            setRequestProperty("apikey", SUPABASE_ANON_KEY)
+            setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+            setRequestProperty("Accept", "application/json")
+        }
+        return try {
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = BufferedReader(InputStreamReader(stream)).use { it.readText() }
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code: $body")
+            }
+            body
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun httpPost(urlStr: String, jsonBody: String): String {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 12000
+            readTimeout = 12000
+            setRequestProperty("apikey", SUPABASE_ANON_KEY)
+            setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Prefer", "return=representation")
+        }
+        return try {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(jsonBody)
+                writer.flush()
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = BufferedReader(InputStreamReader(stream)).use { it.readText() }
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code: $body")
+            }
+            body
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    companion object {
+        private const val SUPABASE_URL = "https://mjwmheedvdabxhsihixc.supabase.co"
+        private const val SUPABASE_ANON_KEY =
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qd21oZWVkdmRhYnhoc2loaXhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzNDUxNjEsImV4cCI6MjEwODkyMTE2MX0.BbCnFJy2aIVOFo9i7Yb_KW8_9H4OY5BJgq8KZ4qaeRg"
+
+        private const val PREFS_NAME = "yatra_supabase_cache"
+        private const val KEY_REGISTRATIONS = "cached_registrations"
+        private const val KEY_TOURS = "cached_tours"
+        private const val KEY_LAST_SYNC = "last_sync_millis"
+
+        fun normalizePassNumber(raw: String): String {
+            return raw.trim().removePrefix("#").uppercase(Locale.US)
+        }
+    }
+}

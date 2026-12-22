@@ -33,6 +33,7 @@ import {
   BERTH_PREFERENCE_OPTIONS,
   BerthPreference,
   DEFAULT_EMERGENCY_PHONES,
+  normalizeEmergencyPhones,
 } from '../types';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
 import { IdCardScannerModal } from './IdCardScannerModal';
@@ -279,7 +280,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
       boardingStation: boardingStation.trim() || undefined,
       phoneNumber: phoneNumber.trim(),
       whatsappNumber: (whatsappNumber || phoneNumber).trim(),
-      emergencyPhone: emergencyPhone.trim() || undefined,
+      emergencyPhone: normalizeEmergencyPhones(emergencyPhone),
       bloodGroup: bloodGroup.trim() || undefined,
       address: address.trim(),
       tourName: tourName.trim(),

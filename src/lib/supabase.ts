@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Tour, PassengerRegistration, FinancialTransaction, SeatType, SEAT_TYPE_OPTIONS } from '../types';
+import { Tour, PassengerRegistration, FinancialTransaction, SeatType, SEAT_TYPE_OPTIONS, normalizeEmergencyPhones } from '../types';
 
 const DEFAULT_URL = import.meta.env.VITE_SUPABASE_URL || 'https://mjwmheedvdabxhsihixc.supabase.co';
 const DEFAULT_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qd21oZWVkdmRhYnhoc2loaXhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzNDUxNjEsImV4cCI6MjEwODkyMTE2MX0.BbCnFJy2aIVOFo9i7Yb_KW8_9H4OY5BJgq8KZ4qaeRg';
@@ -193,8 +193,9 @@ export function regToDb(p: PassengerRegistration) {
   if (p.boarded) {
     parts.push('[Boarded: true]');
   }
-  if (p.emergencyPhone) {
-    parts.push(`[Emergency: ${p.emergencyPhone}]`);
+  const normalizedEmergencyPhone = normalizeEmergencyPhones(p.emergencyPhone);
+  if (normalizedEmergencyPhone) {
+    parts.push(`[Emergency: ${normalizedEmergencyPhone}]`);
   }
   if (p.bloodGroup) {
     parts.push(`[Blood: ${p.bloodGroup}]`);
@@ -207,6 +208,9 @@ export function regToDb(p: PassengerRegistration) {
   }
   if (p.boardingStation) {
     parts.push(`[Station: ${p.boardingStation}]`);
+  }
+  if (p.photoUrl) {
+    parts.push(`[Photo: ${p.photoUrl}]`);
   }
 
   const combinedNotes = parts.join(' | ') || null;
@@ -277,6 +281,7 @@ export function regFromDb(r: any): PassengerRegistration {
     const match = notesStr.match(/\[Emergency:\s*([^\]]+)\]/i);
     if (match && match[1]) emergencyPhone = match[1].trim();
   }
+  emergencyPhone = normalizeEmergencyPhones(emergencyPhone);
 
   // Extract bloodGroup
   let bloodGroup = r.blood_group || undefined;
@@ -306,6 +311,13 @@ export function regFromDb(r: any): PassengerRegistration {
     if (match && match[1]) boardingStation = match[1].trim();
   }
 
+  // Extract photoUrl
+  let photoUrl = r.photo_url || undefined;
+  if (!photoUrl && notesStr) {
+    const match = notesStr.match(/\[Photo:\s*([^\]]+)\]/i);
+    if (match && match[1]) photoUrl = match[1].trim();
+  }
+
   // Extract genuine user notes by stripping all system tags
   const cleanNotes = notesStr
     .replace(/(?:^|\s*\|\s*)Seat Type:\s*[^|,\n\]]+/gi, '')
@@ -318,12 +330,14 @@ export function regFromDb(r: any): PassengerRegistration {
     .replace(/(?:^|\s*\|\s*)\[PNR:\s*[^\]]+\]/gi, '')
     .replace(/(?:^|\s*\|\s*)\[Berth:\s*[^\]]+\]/gi, '')
     .replace(/(?:^|\s*\|\s*)\[Station:\s*[^\]]+\]/gi, '')
+    .replace(/(?:^|\s*\|\s*)\[Photo:\s*[^\]]+\]/gi, '')
     .replace(/^[\s|]+|[\s|]+$/g, '')
     .trim();
 
   return {
     id: r.id,
     registrationNumber: r.registration_number,
+    photoUrl,
     fullName: r.full_name,
     leaderName,
     gender: r.gender || undefined,

@@ -38,7 +38,13 @@ export interface Tour {
   notes?: string;
 }
 
-export const DEFAULT_EMERGENCY_PHONES = '+919563786224 / +9194345 51909';
+export const DEFAULT_EMERGENCY_PHONES = '+919563786224 / +919434551909';
+
+export function normalizeEmergencyPhones(value?: string): string | undefined {
+  if (!value) return undefined;
+  const normalized = value.replace(/\+9194345\s+51909/g, '+919434551909').trim();
+  return normalized || undefined;
+}
 
 export type GenderType = 'Male' | 'Female' | 'Other';
 
@@ -102,6 +108,7 @@ export interface VehicleConfig {
 export interface PassengerRegistration {
   id: string;
   registrationNumber: string;
+  photoUrl?: string;
   fullName: string;
   leaderName?: string;
   gender?: GenderType;

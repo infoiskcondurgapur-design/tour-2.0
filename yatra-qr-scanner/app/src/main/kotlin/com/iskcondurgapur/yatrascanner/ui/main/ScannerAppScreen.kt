@@ -13,7 +13,9 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
@@ -50,15 +53,18 @@ import androidx.compose.material.icons.rounded.FreeBreakfast
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LunchDining
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,11 +86,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -96,9 +106,15 @@ import androidx.core.content.ContextCompat
 import com.iskcondurgapur.yatrascanner.data.CheckInRecord
 import com.iskcondurgapur.yatrascanner.data.CheckInRepository
 import com.iskcondurgapur.yatrascanner.data.CheckInSession
+import com.iskcondurgapur.yatrascanner.data.ImageUtils
 import com.iskcondurgapur.yatrascanner.data.QrPassParser
+import com.iskcondurgapur.yatrascanner.data.RegisteredPass
 import com.iskcondurgapur.yatrascanner.data.ScanCheckInOutcome
+import com.iskcondurgapur.yatrascanner.data.SupabaseRepository
+import com.iskcondurgapur.yatrascanner.data.TourInfo
+import com.iskcondurgapur.yatrascanner.ui.registration.RegistrationScreen
 import com.iskcondurgapur.yatrascanner.ui.scanner.QrCameraPreview
+import kotlinx.coroutines.launch
 import com.iskcondurgapur.yatrascanner.ui.theme.EmeraldSoft
 import com.iskcondurgapur.yatrascanner.ui.theme.EmeraldVerified
 import com.iskcondurgapur.yatrascanner.ui.theme.OrangeBorder
@@ -120,7 +136,9 @@ import java.util.Locale
 @Composable
 fun ScannerAppScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val checkInRepo = remember { CheckInRepository(context) }
+    val supabaseRepo = remember { SupabaseRepository(context) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeSession by remember { mutableStateOf(CheckInSession.CHECK_IN) }
@@ -132,9 +150,27 @@ fun ScannerAppScreen() {
     }
     var torchEnabled by remember { mutableStateOf(false) }
     var scanOutcome by remember { mutableStateOf<ScanCheckInOutcome?>(null) }
+    var rejectedQrMessage by remember { mutableStateOf<String?>(null) }
+    var isVerifyingQr by remember { mutableStateOf(false) }
     var records by remember { mutableStateOf(checkInRepo.loadAllRecords()) }
     var historySessionFilter by remember { mutableStateOf<CheckInSession?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+
+    var registeredPasses by remember { mutableStateOf(supabaseRepo.loadCachedRegistrations()) }
+    var tours by remember { mutableStateOf(supabaseRepo.loadCachedTours()) }
+    var isSyncing by remember { mutableStateOf(false) }
+
+    val syncDatabase: () -> Unit = {
+        if (!isSyncing) {
+            isSyncing = true
+            scope.launch {
+                val res = supabaseRepo.syncFromDatabase()
+                registeredPasses = res.registrations
+                tours = res.tours
+                isSyncing = false
+            }
+        }
+    }
 
     val todayKey = remember { checkInRepo.todayDateKey() }
     val todayRecords = remember(records, todayKey) {
@@ -151,6 +187,7 @@ fun ScannerAppScreen() {
         if (!hasCameraPermission) {
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
+        syncDatabase()
     }
 
     val dialPhone: (String) -> Unit = { phone ->
@@ -162,12 +199,41 @@ fun ScannerAppScreen() {
     }
 
     val handleQrDetected: (String) -> Unit = { raw ->
-        if (scanOutcome == null) {
+        if (scanOutcome == null && rejectedQrMessage == null && !isVerifyingQr) {
             val parsed = QrPassParser.parse(raw)
-            val outcome = checkInRepo.processScan(parsed, activeSession, todayKey)
-            records = checkInRepo.loadAllRecords()
-            scanOutcome = outcome
-            triggerFeedback(context, isDuplicate = outcome.alreadyTaken)
+            if (!parsed.isYatraPass || parsed.passNumber.isBlank()) {
+                rejectedQrMessage = "এই QR কোডটি বৈধ Yatra Pass নয়। শুধুমাত্র ডেটাবেসে থাকা যাত্রা পাসের QR কোডই স্ক্যান করা যাবে।"
+                triggerFeedback(context, isDuplicate = true)
+            } else {
+                isVerifyingQr = true
+                scope.launch {
+                    val dbMatch = supabaseRepo.verifyPassInDatabase(parsed.passNumber)
+                    isVerifyingQr = false
+                    if (dbMatch == null) {
+                        rejectedQrMessage = "Pass #${parsed.passNumber} ডেটাবেসে পাওয়া যায়নি! শুধুমাত্র রেজিস্টার্ড যাত্রা পাসই স্ক্যান করা যাবে।"
+                        triggerFeedback(context, isDuplicate = true)
+                    } else {
+                        val seatMerged = listOf(dbMatch.vehicleName, dbMatch.seatNumber)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" - ")
+                            .ifEmpty { parsed.seatInfo }
+                        val verifiedParsed = parsed.copy(
+                            passNumber = dbMatch.registrationNumber,
+                            fullName = dbMatch.fullName.ifBlank { parsed.fullName },
+                            tourName = dbMatch.tourName.ifBlank { parsed.tourName },
+                            phone = dbMatch.phoneNumber.ifBlank { parsed.phone },
+                            leaderName = dbMatch.leaderName.ifBlank { parsed.leaderName },
+                            seatInfo = seatMerged,
+                            status = dbMatch.status.uppercase(),
+                            photoUrl = dbMatch.photoUrl
+                        )
+                        val outcome = checkInRepo.processScan(verifiedParsed, activeSession, todayKey)
+                        records = checkInRepo.loadAllRecords()
+                        scanOutcome = outcome
+                        triggerFeedback(context, isDuplicate = outcome.alreadyTaken)
+                    }
+                }
+            }
         }
     }
 
@@ -187,7 +253,7 @@ fun ScannerAppScreen() {
                             fontSize = 18.sp
                         )
                         Text(
-                            text = "ISKCON DURGAPUR • Today: ${todayRecords.size} Check-ins",
+                            text = "DB: ${registeredPasses.size} Passes • Today: ${todayRecords.size}",
                             fontSize = 11.sp,
                             color = WhitePure.copy(alpha = 0.92f),
                             fontWeight = FontWeight.Medium
@@ -195,7 +261,22 @@ fun ScannerAppScreen() {
                     }
                 },
                 actions = {
-                    if (selectedTab == 0 && hasCameraPermission && scanOutcome == null) {
+                    IconButton(onClick = syncDatabase, enabled = !isSyncing) {
+                        if (isSyncing) {
+                            CircularProgressIndicator(
+                                color = WhitePure,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Sync,
+                                contentDescription = "Sync Database",
+                                tint = WhitePure
+                            )
+                        }
+                    }
+                    if (selectedTab == 0 && hasCameraPermission && scanOutcome == null && rejectedQrMessage == null) {
                         IconButton(onClick = { torchEnabled = !torchEnabled }) {
                             Icon(
                                 imageVector = if (torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
@@ -238,6 +319,19 @@ fun ScannerAppScreen() {
                         unselectedTextColor = SlateMuted
                     )
                 )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Rounded.PersonAdd, contentDescription = "New Registration") },
+                    label = { Text("Register", fontWeight = FontWeight.Bold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = OrangePrimary,
+                        selectedTextColor = OrangePrimary,
+                        indicatorColor = OrangeContainer,
+                        unselectedIconColor = SlateMuted,
+                        unselectedTextColor = SlateMuted
+                    )
+                )
             }
         }
     ) { innerPadding ->
@@ -247,73 +341,196 @@ fun ScannerAppScreen() {
                 .padding(innerPadding)
                 .background(WhitePure)
         ) {
-            if (selectedTab == 0) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // 4 Session Selector Pills (Breakfast, Lunch, Dinner, Class)
-                    if (scanOutcome == null) {
-                        SessionSelectorBar(
-                            activeSession = activeSession,
-                            todayRecords = todayRecords,
-                            onSelectSession = { activeSession = it }
-                        )
-                    }
+            when (selectedTab) {
+                0 -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (scanOutcome == null && rejectedQrMessage == null) {
+                            SessionSelectorBar(
+                                activeSession = activeSession,
+                                todayRecords = todayRecords,
+                                onSelectSession = { activeSession = it }
+                            )
+                        }
 
-                    if (!hasCameraPermission) {
-                        CameraPermissionPrompt(
-                            onRequestPermission = {
-                                permissionLauncher.launch(Manifest.permission.CAMERA)
-                            }
-                        )
-                    } else if (scanOutcome == null) {
-                        ScannerLiveView(
-                            activeSession = activeSession,
-                            torchEnabled = torchEnabled,
-                            onToggleTorch = { torchEnabled = !torchEnabled },
-                            onQrDetected = handleQrDetected
-                        )
-                    } else {
-                        val outcome = scanOutcome!!
-                        ScannedOutcomeView(
-                            outcome = outcome,
-                            onCallPhone = dialPhone,
-                            onUndo = {
-                                if (!outcome.alreadyTaken) {
-                                    records = checkInRepo.undoRecord(outcome.record.id)
+                        if (!hasCameraPermission) {
+                            CameraPermissionPrompt(
+                                onRequestPermission = {
+                                    permissionLauncher.launch(Manifest.permission.CAMERA)
                                 }
-                                scanOutcome = null
-                            },
-                            onScanNext = {
-                                scanOutcome = null
+                            )
+                        } else if (rejectedQrMessage != null) {
+                            RejectedQrView(
+                                reason = rejectedQrMessage!!,
+                                onScanAgain = { rejectedQrMessage = null }
+                            )
+                        } else if (scanOutcome == null) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                ScannerLiveView(
+                                    activeSession = activeSession,
+                                    torchEnabled = torchEnabled,
+                                    onToggleTorch = { torchEnabled = !torchEnabled },
+                                    onQrDetected = handleQrDetected
+                                )
+                                if (isVerifyingQr) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(SlateInk.copy(alpha = 0.45f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Surface(
+                                            color = WhitePure,
+                                            shape = RoundedCornerShape(16.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    color = OrangePrimary,
+                                                    strokeWidth = 3.dp,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                                Text(
+                                                    text = "Verifying in Database...",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = SlateInk
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                        )
+                        } else {
+                            val outcome = scanOutcome!!
+                            ScannedOutcomeView(
+                                outcome = outcome,
+                                onCallPhone = dialPhone,
+                                onUndo = {
+                                    if (!outcome.alreadyTaken) {
+                                        records = checkInRepo.undoRecord(outcome.record.id)
+                                    }
+                                    scanOutcome = null
+                                },
+                                onScanNext = {
+                                    scanOutcome = null
+                                }
+                            )
+                        }
                     }
                 }
-            } else {
-                RecordsHistoryView(
-                    todayRecords = todayRecords,
-                    allRecords = records,
-                    sessionFilter = historySessionFilter,
-                    onSessionFilterChange = { historySessionFilter = it },
-                    searchQuery = searchQuery,
-                    onSearchChange = { searchQuery = it },
-                    onClearAll = {
-                        records = checkInRepo.clearAll()
-                    },
-                    onSelectRecord = { rec ->
-                        val passData = QrPassParser.parse(rec.rawText, rec.timestampMillis)
-                        val statuses = checkInRepo.getTodayStatusesForPass(records, rec.passKey, todayKey)
-                        scanOutcome = ScanCheckInOutcome(
-                            record = rec,
-                            passData = passData,
-                            alreadyTaken = true,
-                            previousTimeMillis = rec.timestampMillis,
-                            todayStatuses = statuses
-                        )
-                        selectedTab = 0
-                    },
-                    onCallPhone = dialPhone
+                1 -> {
+                    RecordsHistoryView(
+                        todayRecords = todayRecords,
+                        allRecords = records,
+                        sessionFilter = historySessionFilter,
+                        onSessionFilterChange = { historySessionFilter = it },
+                        searchQuery = searchQuery,
+                        onSearchChange = { searchQuery = it },
+                        onClearAll = {
+                            records = checkInRepo.clearAll()
+                        },
+                        onSelectRecord = { rec ->
+                            val parsedRec = QrPassParser.parse(rec.rawText, rec.timestampMillis)
+                            val cachedPhoto = registeredPasses.firstOrNull {
+                                SupabaseRepository.normalizePassNumber(it.registrationNumber) ==
+                                    SupabaseRepository.normalizePassNumber(rec.passNumber)
+                            }?.photoUrl ?: ""
+                            val passData = parsedRec.copy(photoUrl = cachedPhoto)
+                            val statuses = checkInRepo.getTodayStatusesForPass(records, rec.passKey, todayKey)
+                            scanOutcome = ScanCheckInOutcome(
+                                record = rec,
+                                passData = passData,
+                                alreadyTaken = true,
+                                previousTimeMillis = rec.timestampMillis,
+                                todayStatuses = statuses
+                            )
+                            rejectedQrMessage = null
+                            selectedTab = 0
+                        },
+                        onCallPhone = dialPhone
+                    )
+                }
+                else -> {
+                    RegistrationScreen(
+                        tours = tours,
+                        supabaseRepo = supabaseRepo,
+                        onRegistrationCreated = { newPass ->
+                            registeredPasses = listOf(newPass) + registeredPasses.filterNot { it.id == newPass.id }
+                        },
+                        onRefreshTours = syncDatabase
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RejectedQrView(
+    reason: String,
+    onScanAgain: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = RoseSoft),
+            border = BorderStroke(1.5.dp, RoseEmergency),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(RoseEmergency.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Block,
+                        contentDescription = "Blocked QR",
+                        tint = RoseEmergency,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+                Text(
+                    text = "QR Code Rejected",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    color = RoseEmergency
+                )
+                Text(
+                    text = reason,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SlateInk,
+                    textAlign = TextAlign.Center
                 )
             }
+        }
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onScanAgain,
+            colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Scan Valid Pass", fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
     }
 }
@@ -527,6 +744,16 @@ private fun ScannedOutcomeView(
     val record = outcome.record
     val isDuplicate = outcome.alreadyTaken
     val session = record.session
+    val photoUrl = outcome.passData.photoUrl
+    var devoteeBitmap by remember(photoUrl) { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(photoUrl) {
+        devoteeBitmap = if (photoUrl.isNotBlank()) {
+            ImageUtils.loadBitmapFromPhotoUrl(photoUrl)
+        } else {
+            null
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -618,12 +845,36 @@ private fun ScannedOutcomeView(
                         .background(OrangePrimary)
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = WhitePure.copy(alpha = 0.22f),
+                        border = BorderStroke(2.dp, WhitePure),
+                        modifier = Modifier.size(62.dp)
+                    ) {
+                        if (devoteeBitmap != null) {
+                            Image(
+                                bitmap = devoteeBitmap!!.asImageBitmap(),
+                                contentDescription = "Devotee Photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = "Devotee",
+                                    tint = WhitePure,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                        }
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = record.fullName,
-                            fontSize = 21.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = WhitePure
                         )
