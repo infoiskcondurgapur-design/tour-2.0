@@ -103,6 +103,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.iskcondurgapur.yatrascanner.data.AuthRepository
 import com.iskcondurgapur.yatrascanner.data.CheckInRecord
 import com.iskcondurgapur.yatrascanner.data.CheckInRepository
 import com.iskcondurgapur.yatrascanner.data.CheckInSession
@@ -112,6 +113,8 @@ import com.iskcondurgapur.yatrascanner.data.RegisteredPass
 import com.iskcondurgapur.yatrascanner.data.ScanCheckInOutcome
 import com.iskcondurgapur.yatrascanner.data.SupabaseRepository
 import com.iskcondurgapur.yatrascanner.data.TourInfo
+import com.iskcondurgapur.yatrascanner.data.UserRole
+import com.iskcondurgapur.yatrascanner.ui.auth.LoginScreen
 import com.iskcondurgapur.yatrascanner.ui.registration.RegistrationScreen
 import com.iskcondurgapur.yatrascanner.ui.scanner.QrCameraPreview
 import kotlinx.coroutines.launch
@@ -137,9 +140,11 @@ import java.util.Locale
 fun ScannerAppScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val authRepo = remember { AuthRepository(context) }
     val checkInRepo = remember { CheckInRepository(context) }
     val supabaseRepo = remember { SupabaseRepository(context) }
 
+    var currentUser by remember { mutableStateOf(authRepo.getLoggedInUser()) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeSession by remember { mutableStateOf(CheckInSession.CHECK_IN) }
     var hasCameraPermission by remember {
@@ -183,12 +188,33 @@ fun ScannerAppScreen() {
         hasCameraPermission = granted
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+    LaunchedEffect(currentUser) {
+        if (currentUser != null) {
+            if (!hasCameraPermission) {
+                permissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+            syncDatabase()
         }
-        syncDatabase()
     }
+
+    if (currentUser == null) {
+        LoginScreen(
+            onLogin = { id, pass ->
+                val user = authRepo.login(id, pass)
+                if (user != null) {
+                    currentUser = user
+                    selectedTab = 0
+                    true
+                } else {
+                    false
+                }
+            }
+        )
+        return
+    }
+
+    val activeUser = currentUser!!
+    val isAdmin = activeUser.role == UserRole.ADMIN
 
     val dialPhone: (String) -> Unit = { phone ->
         val clean = phone.filter { it.isDigit() || it == '+' }
@@ -253,7 +279,7 @@ fun ScannerAppScreen() {
                             fontSize = 18.sp
                         )
                         Text(
-                            text = "DB: ${registeredPasses.size} Passes • Today: ${todayRecords.size}",
+                            text = "${activeUser.displayName} • DB: ${registeredPasses.size} Passes • Today: ${todayRecords.size}",
                             fontSize = 11.sp,
                             color = WhitePure.copy(alpha = 0.92f),
                             fontWeight = FontWeight.Medium
@@ -284,6 +310,19 @@ fun ScannerAppScreen() {
                                 tint = WhitePure
                             )
                         }
+                    }
+                    IconButton(onClick = {
+                        authRepo.logout()
+                        currentUser = null
+                        scanOutcome = null
+                        rejectedQrMessage = null
+                        torchEnabled = false
+                    }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = "Logout",
+                            tint = WhitePure
+                        )
                     }
                 }
             )
@@ -319,19 +358,21 @@ fun ScannerAppScreen() {
                         unselectedTextColor = SlateMuted
                     )
                 )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Rounded.PersonAdd, contentDescription = "New Registration") },
-                    label = { Text("Register", fontWeight = FontWeight.Bold) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = OrangePrimary,
-                        selectedTextColor = OrangePrimary,
-                        indicatorColor = OrangeContainer,
-                        unselectedIconColor = SlateMuted,
-                        unselectedTextColor = SlateMuted
+                if (isAdmin) {
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(Icons.Rounded.PersonAdd, contentDescription = "New Registration") },
+                        label = { Text("Register", fontWeight = FontWeight.Bold) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = OrangePrimary,
+                            selectedTextColor = OrangePrimary,
+                            indicatorColor = OrangeContainer,
+                            unselectedIconColor = SlateMuted,
+                            unselectedTextColor = SlateMuted
+                        )
                     )
-                )
+                }
             }
         }
     ) { innerPadding ->
