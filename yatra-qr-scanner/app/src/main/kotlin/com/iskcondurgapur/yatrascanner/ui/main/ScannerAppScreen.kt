@@ -465,6 +465,9 @@ fun ScannerAppScreen() {
                     RecordsHistoryView(
                         todayRecords = todayRecords,
                         allRecords = records,
+                        registeredPasses = registeredPasses,
+                        activeSession = activeSession,
+                        isAdmin = isAdmin,
                         sessionFilter = historySessionFilter,
                         onSessionFilterChange = { historySessionFilter = it },
                         searchQuery = searchQuery,
@@ -951,6 +954,9 @@ private fun ScannedOutcomeView(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (record.phone.isNotEmpty()) {
+                        DetailRow("Mobile No", record.phone, highlight = true)
+                    }
                     if (record.leaderName.isNotEmpty()) {
                         DetailRow("Group Leader", record.leaderName, highlight = true)
                     }
@@ -1022,7 +1028,7 @@ private fun ScannedOutcomeView(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val callTarget = record.emergencyPhone.ifEmpty { record.phone }
+            val callTarget = record.phone.ifEmpty { record.emergencyPhone }
             if (callTarget.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { onCallPhone(callTarget) },
@@ -1153,6 +1159,9 @@ private fun DetailRow(
 private fun RecordsHistoryView(
     todayRecords: List<CheckInRecord>,
     allRecords: List<CheckInRecord>,
+    registeredPasses: List<RegisteredPass>,
+    activeSession: CheckInSession,
+    isAdmin: Boolean,
     sessionFilter: CheckInSession?,
     onSessionFilterChange: (CheckInSession?) -> Unit,
     searchQuery: String,
@@ -1161,6 +1170,9 @@ private fun RecordsHistoryView(
     onSelectRecord: (CheckInRecord) -> Unit,
     onCallPhone: (String) -> Unit
 ) {
+    var showPendingTab by remember { mutableStateOf(false) }
+    val pendingSession = sessionFilter ?: activeSession
+
     val filtered = remember(allRecords, sessionFilter, searchQuery) {
         val q = searchQuery.trim().lowercase()
         allRecords.filter { rec ->
@@ -1168,7 +1180,28 @@ private fun RecordsHistoryView(
             if (q.isNotEmpty()) {
                 val match = rec.fullName.lowercase().contains(q) ||
                     rec.passNumber.lowercase().contains(q) ||
+                    rec.phone.lowercase().contains(q) ||
                     rec.leaderName.lowercase().contains(q)
+                if (!match) return@filter false
+            }
+            true
+        }
+    }
+
+    val pendingPasses = remember(registeredPasses, todayRecords, pendingSession, searchQuery) {
+        val scannedKeys = todayRecords
+            .filter { it.session == pendingSession }
+            .map { SupabaseRepository.normalizePassNumber(it.passNumber) }
+            .toSet()
+        val q = searchQuery.trim().lowercase()
+        registeredPasses.filter { pass ->
+            val key = SupabaseRepository.normalizePassNumber(pass.registrationNumber)
+            if (key in scannedKeys) return@filter false
+            if (q.isNotEmpty()) {
+                val match = pass.fullName.lowercase().contains(q) ||
+                    pass.registrationNumber.lowercase().contains(q) ||
+                    pass.phoneNumber.lowercase().contains(q) ||
+                    pass.leaderName.lowercase().contains(q)
                 if (!match) return@filter false
             }
             true
@@ -1222,11 +1255,52 @@ private fun RecordsHistoryView(
             }
         }
 
+        // Scanned vs Pending Toggle
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                onClick = { showPendingTab = false },
+                modifier = Modifier.weight(1f),
+                color = if (!showPendingTab) OrangePrimary else OrangeSoft,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, if (!showPendingTab) OrangePrimary else OrangeBorder)
+            ) {
+                Text(
+                    text = "Scanned (${filtered.size})",
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = if (!showPendingTab) WhitePure else OrangeDeep,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            }
+            Surface(
+                onClick = { showPendingTab = true },
+                modifier = Modifier.weight(1f),
+                color = if (showPendingTab) OrangePrimary else OrangeSoft,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, if (showPendingTab) OrangePrimary else OrangeBorder)
+            ) {
+                Text(
+                    text = "Pending ${pendingSession.label} (${pendingPasses.size})",
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = if (showPendingTab) WhitePure else OrangeDeep,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            }
+        }
+
         // Search + Clear Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1234,7 +1308,7 @@ private fun RecordsHistoryView(
                 value = searchQuery,
                 onValueChange = onSearchChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Search name, pass #, leader...", fontSize = 13.sp) },
+                placeholder = { Text("Search name, pass #, mobile...", fontSize = 13.sp) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = OrangePrimary) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -1252,7 +1326,7 @@ private fun RecordsHistoryView(
                     unfocusedContainerColor = OrangeSoft.copy(alpha = 0.4f)
                 )
             )
-            if (allRecords.isNotEmpty()) {
+            if (isAdmin && !showPendingTab && allRecords.isNotEmpty()) {
                 IconButton(
                     onClick = onClearAll,
                     modifier = Modifier
@@ -1268,7 +1342,124 @@ private fun RecordsHistoryView(
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (showPendingTab) {
+            if (pendingPasses.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = EmeraldVerified,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (registeredPasses.isEmpty()) "No DB passes synced yet" else "All devotees scanned for ${pendingSession.label}!",
+                            fontWeight = FontWeight.Bold,
+                            color = SlateInk
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(pendingPasses, key = { it.id }) { pass ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = WhitePure),
+                            border = BorderStroke(1.dp, RoseEmergency.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    color = RoseSoft,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.WarningAmber,
+                                            contentDescription = null,
+                                            tint = RoseEmergency,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = pass.fullName,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = SlateInk,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Text(
+                                            text = "#${pass.registrationNumber}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = OrangePrimary,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                    if (pass.phoneNumber.isNotEmpty()) {
+                                        Text(
+                                            text = "Mobile: ${pass.phoneNumber}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = SlateInk
+                                        )
+                                    }
+                                    val subInfo = listOfNotNull(
+                                        pass.tourName.takeIf { it.isNotBlank() },
+                                        pass.leaderName.takeIf { it.isNotBlank() }?.let { "Leader: $it" }
+                                    ).joinToString(" • ")
+                                    if (subInfo.isNotEmpty()) {
+                                        Text(
+                                            text = subInfo,
+                                            fontSize = 11.sp,
+                                            color = SlateMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (pass.phoneNumber.isNotEmpty()) {
+                                    IconButton(onClick = { onCallPhone(pass.phoneNumber) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Call,
+                                            contentDescription = "Call",
+                                            tint = OrangePrimary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Spacer(Modifier.height(12.dp)) }
+                }
+            }
+        } else if (filtered.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -1358,13 +1549,14 @@ private fun RecordsHistoryView(
                                         )
                                     }
                                 }
+                                val phoneSub = if (rec.phone.isNotEmpty()) " • ${rec.phone}" else ""
                                 Text(
-                                    text = "${rec.session.label} • ${formatTimeShort(rec.timestampMillis)} (${rec.dateKey})",
+                                    text = "${rec.session.label} • ${formatTimeShort(rec.timestampMillis)}$phoneSub",
                                     fontSize = 11.sp,
                                     color = SlateMuted
                                 )
                             }
-                            val callNum = rec.emergencyPhone.ifEmpty { rec.phone }
+                            val callNum = rec.phone.ifEmpty { rec.emergencyPhone }
                             if (callNum.isNotEmpty()) {
                                 IconButton(onClick = { onCallPhone(callNum) }) {
                                     Icon(
