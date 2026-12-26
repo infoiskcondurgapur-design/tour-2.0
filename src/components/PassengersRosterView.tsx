@@ -397,10 +397,21 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
     return true;
   });
 
+  const handlePrintTable = () => {
+    document.body.classList.add('printing-roster');
+    const cleanup = () => {
+      document.body.classList.remove('printing-roster');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
           <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
             <Users className="w-6 h-6 text-orange-400" />
@@ -418,6 +429,15 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
               <span>{successNotice}</span>
             </div>
           )}
+
+          <button
+            onClick={handlePrintTable}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-slate-700/80 hover:border-sky-500/60 hover:bg-slate-800 text-slate-200 hover:text-white rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-md"
+            title="Print or Save Passenger Records Table as PDF"
+          >
+            <Printer className="w-4 h-4 text-sky-400" />
+            <span>Print Table</span>
+          </button>
 
           <button
             onClick={() => setShowBadgesModal(true)}
@@ -448,7 +468,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
       </div>
 
       {/* Boarding & Attendance Check-in Live Bar */}
-      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center flex-shrink-0">
             <UserCheck className="w-5 h-5" />
@@ -481,7 +501,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
       </div>
 
       {/* Roster Financial Metrics Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 print:hidden">
         {/* Total Registered */}
         <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
@@ -558,9 +578,39 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
       </div>
 
       {/* Main Roster Container */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col">
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col roster-print-container">
+        {/* Print-only Header */}
+        <div className="hidden print:block pb-3 mb-3 border-b-2 border-slate-800 text-slate-900">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-lg font-black uppercase tracking-wide text-slate-900">
+                ISKCON Durgapur — Passenger Records Table
+              </h1>
+              <p className="text-xs text-slate-700 mt-0.5">
+                Tour: <strong>{tourFilter === 'ALL' ? 'All Tours' : tourFilter}</strong>
+                {statusFilter !== 'ALL' && ` • Payment: ${statusFilter.toUpperCase()}`}
+                {boardingFilter !== 'ALL' && ` • Boarding: ${boardingFilter.toUpperCase()}`}
+                {leaderFilter !== 'ALL' && ` • Leader: ${leaderFilter}`}
+              </p>
+            </div>
+            <div className="text-right text-[11px] text-slate-700">
+              <div>Printed: {new Date().toLocaleString('en-IN')}</div>
+              <div>
+                Showing <strong>{filteredRegistrations.length}</strong> of {registrations.length} pilgrims
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-5 gap-2 mt-2 pt-2 border-t border-slate-300 text-[11px]">
+            <div><strong>Pilgrims:</strong> {filteredRegistrations.length}</div>
+            <div><strong>Agreed:</strong> {formatINR(totalAgreed)}</div>
+            <div><strong>Paid:</strong> {formatINR(totalCollected)}</div>
+            <div><strong>Net In-Hand:</strong> {formatINR(netInHand)}</div>
+            <div><strong>Due:</strong> {formatINR(totalDue)}</div>
+          </div>
+        </div>
+
         {/* Controls & Filters Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/40 space-y-3">
+        <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/40 space-y-3 print:hidden">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-white text-base">Passenger Records Table</h3>
@@ -569,16 +619,27 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
               </p>
             </div>
 
-            {/* Quick Search */}
-            <div className="relative w-full sm:w-72">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, phone, tour, reg#..."
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500"
-              />
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              {/* Quick Search */}
+              <div className="relative flex-1 sm:w-72">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search name, phone, tour, reg#..."
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500"
+                />
+              </div>
+
+              <button
+                onClick={handlePrintTable}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 hover:text-white border border-sky-500/40 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                title="Print filtered Passenger Records Table"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Table</span>
+              </button>
             </div>
           </div>
 
@@ -681,8 +742,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
         </div>
 
         {/* Full Roster Table */}
-        <div className="overflow-x-auto flex-1">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto flex-1 roster-print-scroll">
+          <table className="w-full text-left text-xs roster-print-table">
             <thead className="bg-slate-950/70 text-slate-400 uppercase font-semibold border-b border-slate-800">
               <tr>
                 <th className="py-3.5 px-4">Reg # & Pilgrim Name</th>
@@ -695,7 +756,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                 <th className="py-3.5 px-4 text-right">Due</th>
                 <th className="py-3.5 px-4 text-center">Status</th>
                 <th className="py-3.5 px-4 text-center">Boarding</th>
-                <th className="py-3.5 px-4 text-center">Actions</th>
+                <th className="py-3.5 px-4 text-center print:hidden">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-slate-300">
@@ -883,7 +944,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                     </td>
 
                     {/* Actions */}
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
+                    <td className="py-3 px-4 text-center whitespace-nowrap print:hidden">
                       <div className="flex items-center justify-center gap-1.5">
                         {/* Edit Passenger Details Button */}
                         <button

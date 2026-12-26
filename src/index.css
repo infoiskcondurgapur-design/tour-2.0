@@ -300,6 +300,51 @@ html.day-mode #registration-slip {
     width: 100% !important;
     height: auto !important;
   }
+
+  /* Clean landscape table print for Passenger Records Table */
+  body.printing-roster .roster-print-container {
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-roster .roster-print-scroll {
+    overflow: visible !important;
+  }
+
+  body.printing-roster .roster-print-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 10px !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-roster .roster-print-table thead {
+    display: table-header-group !important;
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-roster .roster-print-table th,
+  body.printing-roster .roster-print-table td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 5px 6px !important;
+    color: #0f172a !important;
+    background: transparent !important;
+    white-space: normal !important;
+  }
+
+  body.printing-roster .roster-print-table strong,
+  body.printing-roster .roster-print-table span {
+    color: #0f172a !important;
+  }
+
+  body.printing-roster .roster-print-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }
 
 /* =========================================================================
