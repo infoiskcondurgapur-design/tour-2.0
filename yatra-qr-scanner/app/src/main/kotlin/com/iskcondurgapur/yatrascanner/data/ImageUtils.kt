@@ -27,11 +27,11 @@ object ImageUtils {
         return "data:image/jpeg;base64,$b64"
     }
 
-    fun uriToDataUri(context: Context, uri: Uri): String? {
+    fun uriToDataUri(context: Context, uri: Uri, maxDim: Int = 220, quality: Int = 70): String? {
         return try {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream) ?: return null
-                encodeBitmapToDataUri(bmp)
+                encodeBitmapToDataUri(bmp, maxDim = maxDim, quality = quality)
             }
         } catch (_: Exception) {
             null

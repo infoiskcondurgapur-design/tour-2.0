@@ -21,6 +21,7 @@ data class YatraPassData(
     val bloodGroup: String,
     val status: String,
     val photoUrl: String = "",
+    val aadhaarUrl: String = "",
     val rawText: String,
     val scannedAtMillis: Long = System.currentTimeMillis()
 )

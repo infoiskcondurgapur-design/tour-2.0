@@ -109,6 +109,7 @@ export interface PassengerRegistration {
   id: string;
   registrationNumber: string;
   photoUrl?: string;
+  aadhaarUrl?: string;
   fullName: string;
   leaderName?: string;
   gender?: GenderType;

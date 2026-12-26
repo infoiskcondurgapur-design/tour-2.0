@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Person
@@ -121,6 +122,8 @@ fun RegistrationScreen(
     var notes by remember { mutableStateOf("") }
     var photoBase64 by remember { mutableStateOf("") }
     var photoPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var aadhaarBase64 by remember { mutableStateOf("") }
+    var aadhaarPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
@@ -140,6 +143,29 @@ fun RegistrationScreen(
                 photoBase64 = encoded
                 scope.launch {
                     photoPreviewBitmap = ImageUtils.loadBitmapFromPhotoUrl(encoded)
+                }
+            }
+        }
+    }
+
+    val aadhaarCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bmp ->
+        if (bmp != null) {
+            aadhaarPreviewBitmap = bmp
+            aadhaarBase64 = ImageUtils.encodeBitmapToDataUri(bmp, maxDim = 540, quality = 65)
+        }
+    }
+
+    val aadhaarGalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val encoded = ImageUtils.uriToDataUri(context, uri, maxDim = 540, quality = 65)
+            if (encoded != null) {
+                aadhaarBase64 = encoded
+                scope.launch {
+                    aadhaarPreviewBitmap = ImageUtils.loadBitmapFromPhotoUrl(encoded)
                 }
             }
         }
@@ -254,6 +280,8 @@ fun RegistrationScreen(
                     notes = ""
                     photoBase64 = ""
                     photoPreviewBitmap = null
+                    aadhaarBase64 = ""
+                    aadhaarPreviewBitmap = null
                     errorMessage = null
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
@@ -397,6 +425,76 @@ fun RegistrationScreen(
                             Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = SlateInk, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Gallery", fontSize = 12.sp, color = SlateInk, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Aadhaar / ID Card Upload
+        Surface(
+            color = WhitePure,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, SlateLightBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 84.dp, height = 56.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(OrangeContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (aadhaarPreviewBitmap != null) {
+                            Image(
+                                bitmap = aadhaarPreviewBitmap!!.asImageBitmap(),
+                                contentDescription = "Aadhaar ID",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Badge,
+                                contentDescription = "No Aadhaar ID",
+                                tint = OrangePrimary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Aadhaar / ID Card (Optional)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = SlateInk
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { aadhaarCameraLauncher.launch(null) },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, OrangeBorder)
+                            ) {
+                                Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Camera", fontSize = 12.sp, color = OrangePrimary, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { aadhaarGalleryLauncher.launch("image/*") },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, SlateLightBorder)
+                            ) {
+                                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = SlateInk, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Gallery", fontSize = 12.sp, color = SlateInk, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -675,7 +773,8 @@ fun RegistrationScreen(
                             vehicleName = vehicleName,
                             seatNumber = seatNumber,
                             notes = notes,
-                            photoBase64 = photoBase64
+                            photoBase64 = photoBase64,
+                            aadhaarBase64 = aadhaarBase64
                         )
                     )
                     isSubmitting = false

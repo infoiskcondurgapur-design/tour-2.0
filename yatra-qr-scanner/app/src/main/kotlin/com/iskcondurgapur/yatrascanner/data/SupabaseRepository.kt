@@ -28,7 +28,8 @@ data class RegisteredPass(
     val agreedFee: Double = 0.0,
     val paidAmount: Double = 0.0,
     val dueAmount: Double = 0.0,
-    val photoUrl: String = ""
+    val photoUrl: String = "",
+    val aadhaarUrl: String = ""
 )
 
 data class TourInfo(
@@ -55,7 +56,8 @@ data class NewRegistrationInput(
     val vehicleName: String,
     val seatNumber: String,
     val notes: String,
-    val photoBase64: String = ""
+    val photoBase64: String = "",
+    val aadhaarBase64: String = ""
 )
 
 data class SyncResult(
@@ -194,6 +196,9 @@ class SupabaseRepository(context: Context) {
                 if (input.photoBase64.isNotEmpty()) {
                     noteParts.add("[Photo: ${input.photoBase64}]")
                 }
+                if (input.aadhaarBase64.isNotEmpty()) {
+                    noteParts.add("[Aadhaar: ${input.aadhaarBase64}]")
+                }
                 val combinedNotes = noteParts.joinToString(" | ")
 
                 val payload = JSONObject().apply {
@@ -261,7 +266,8 @@ class SupabaseRepository(context: Context) {
                     agreedFee = agreed,
                     paidAmount = paid,
                     dueAmount = due,
-                    photoUrl = input.photoBase64
+                    photoUrl = input.photoBase64,
+                    aadhaarUrl = input.aadhaarBase64
                 )
 
                 val updatedCache = listOf(created) + loadCachedRegistrations().filterNot { it.id == created.id }
@@ -290,6 +296,7 @@ class SupabaseRepository(context: Context) {
                 put("paid_amount", item.paidAmount)
                 put("due_amount", item.dueAmount)
                 put("photo_url", item.photoUrl)
+                put("aadhaar_url", item.aadhaarUrl)
             })
         }
         prefs.edit().putString(KEY_REGISTRATIONS, arr.toString()).apply()
@@ -316,6 +323,13 @@ class SupabaseRepository(context: Context) {
                     Regex("\\[Photo:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
                         .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
                 }
+                val directAadhaar = obj.optString("aadhaar_url").takeUnless { it == "null" } ?: ""
+                val extractedAadhaar = if (directAadhaar.isNotEmpty()) {
+                    directAadhaar
+                } else {
+                    Regex("\\[Aadhaar:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
+                        .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                }
                 list.add(
                     RegisteredPass(
                         id = obj.optString("id"),
@@ -330,7 +344,8 @@ class SupabaseRepository(context: Context) {
                         agreedFee = obj.optDouble("agreed_fee", 0.0),
                         paidAmount = obj.optDouble("paid_amount", 0.0),
                         dueAmount = obj.optDouble("due_amount", 0.0),
-                        photoUrl = extractedPhoto
+                        photoUrl = extractedPhoto,
+                        aadhaarUrl = extractedAadhaar
                     )
                 )
             }

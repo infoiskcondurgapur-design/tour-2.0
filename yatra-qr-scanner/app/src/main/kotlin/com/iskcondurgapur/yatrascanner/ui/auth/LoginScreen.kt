@@ -133,7 +133,7 @@ fun LoginScreen(
                     color = SlateInk
                 )
                 Text(
-                    text = "ISKCON DURGAPUR • v1.3",
+                    text = "ISKCON DURGAPUR • v1.4",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = OrangeDeep,

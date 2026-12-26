@@ -251,7 +251,8 @@ fun ScannerAppScreen() {
                             leaderName = dbMatch.leaderName.ifBlank { parsed.leaderName },
                             seatInfo = seatMerged,
                             status = dbMatch.status.uppercase(),
-                            photoUrl = dbMatch.photoUrl
+                            photoUrl = dbMatch.photoUrl,
+                            aadhaarUrl = dbMatch.aadhaarUrl
                         )
                         val outcome = checkInRepo.processScan(verifiedParsed, activeSession, todayKey)
                         records = checkInRepo.loadAllRecords()
@@ -477,11 +478,14 @@ fun ScannerAppScreen() {
                         },
                         onSelectRecord = { rec ->
                             val parsedRec = QrPassParser.parse(rec.rawText, rec.timestampMillis)
-                            val cachedPhoto = registeredPasses.firstOrNull {
+                            val matchedPass = registeredPasses.firstOrNull {
                                 SupabaseRepository.normalizePassNumber(it.registrationNumber) ==
                                     SupabaseRepository.normalizePassNumber(rec.passNumber)
-                            }?.photoUrl ?: ""
-                            val passData = parsedRec.copy(photoUrl = cachedPhoto)
+                            }
+                            val passData = parsedRec.copy(
+                                photoUrl = matchedPass?.photoUrl ?: "",
+                                aadhaarUrl = matchedPass?.aadhaarUrl ?: ""
+                            )
                             val statuses = checkInRepo.getTodayStatusesForPass(records, rec.passKey, todayKey)
                             scanOutcome = ScanCheckInOutcome(
                                 record = rec,
@@ -789,11 +793,21 @@ private fun ScannedOutcomeView(
     val isDuplicate = outcome.alreadyTaken
     val session = record.session
     val photoUrl = outcome.passData.photoUrl
+    val aadhaarUrl = outcome.passData.aadhaarUrl
     var devoteeBitmap by remember(photoUrl) { mutableStateOf<Bitmap?>(null) }
+    var aadhaarBitmap by remember(aadhaarUrl) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(photoUrl) {
         devoteeBitmap = if (photoUrl.isNotBlank()) {
             ImageUtils.loadBitmapFromPhotoUrl(photoUrl)
+        } else {
+            null
+        }
+    }
+
+    LaunchedEffect(aadhaarUrl) {
+        aadhaarBitmap = if (aadhaarUrl.isNotBlank()) {
+            ImageUtils.loadBitmapFromPhotoUrl(aadhaarUrl)
         } else {
             null
         }
@@ -1013,6 +1027,30 @@ private fun ScannedOutcomeView(
                                 session = CheckInSession.CLASS,
                                 timeMillis = outcome.todayStatuses[CheckInSession.CLASS],
                                 modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    if (aadhaarBitmap != null) {
+                        Text(
+                            text = "AADHAAR / ID CARD",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = SlateMuted,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, SlateLightBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(160.dp)
+                        ) {
+                            Image(
+                                bitmap = aadhaarBitmap!!.asImageBitmap(),
+                                contentDescription = "Aadhaar ID Card",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                     }
