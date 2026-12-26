@@ -103,6 +103,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
   const [editNotes, setEditNotes] = useState('');
   const [editPhotoUrl, setEditPhotoUrl] = useState('');
   const editPhotoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [editAadhaarUrl, setEditAadhaarUrl] = useState('');
+  const editAadhaarInputRef = React.useRef<HTMLInputElement | null>(null);
   const [editStatus, setEditStatus] = useState<'paid' | 'partial' | 'unpaid' | 'refunded'>('unpaid');
 
   // Delete Confirmation Modal State
@@ -176,10 +178,12 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
       .replace(/(?:^|\s*\|\s*)\[Berth:\s*[^\]]+\]/gi, '')
       .replace(/(?:^|\s*\|\s*)\[Station:\s*[^\]]+\]/gi, '')
       .replace(/(?:^|\s*\|\s*)\[Photo:\s*[^\]]+\]/gi, '')
+      .replace(/(?:^|\s*\|\s*)\[Aadhaar:\s*[^\]]+\]/gi, '')
       .replace(/^[\s|]+|[\s|]+$/g, '')
       .trim();
     setEditNotes(cleanUserNotes);
     setEditPhotoUrl(reg.photoUrl || '');
+    setEditAadhaarUrl(reg.aadhaarUrl || '');
     setEditStatus(reg.status);
   };
 
@@ -244,6 +248,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
     const updated: PassengerRegistration = {
       ...editingTarget,
       photoUrl: editPhotoUrl || undefined,
+      aadhaarUrl: editAadhaarUrl || undefined,
       fullName: editFullName.trim(),
       leaderName: editLeaderName.trim() || undefined,
       gender: editGender,
@@ -1119,6 +1124,59 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditPhotoUrl('')}
+                            className="px-2.5 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 rounded-lg text-[11px] font-semibold cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Aadhaar / ID Card Upload */}
+                  <div className="sm:col-span-4 flex items-center gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+                    <div className="w-16 h-12 rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                      {editAadhaarUrl ? (
+                        <img src={editAadhaarUrl} alt="Aadhaar ID" className="w-full h-full object-cover" />
+                      ) : (
+                        <FileCheck className="w-5 h-5 text-slate-500" />
+                      )}
+                    </div>
+                    <input
+                      ref={editAadhaarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const compressed = await compressPassengerPhoto(file, 540, 0.65);
+                          setEditAadhaarUrl(compressed);
+                        } catch {
+                          alert('Failed to process Aadhaar image.');
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                    <div className="flex-1">
+                      <div className="text-slate-300 font-semibold text-xs mb-1 flex items-center gap-1.5">
+                        <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Aadhaar / ID Card (আধার কার্ড)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => editAadhaarInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 rounded-lg text-[11px] font-bold cursor-pointer"
+                        >
+                          <Upload className="w-3 h-3" />
+                          <span>{editAadhaarUrl ? 'Change Aadhaar' : 'Upload Aadhaar'}</span>
+                        </button>
+                        {editAadhaarUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setEditAadhaarUrl('')}
                             className="px-2.5 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 rounded-lg text-[11px] font-semibold cursor-pointer"
                           >
                             Remove
