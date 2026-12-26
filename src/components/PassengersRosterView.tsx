@@ -820,7 +820,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                           </span>
                         )}
                         {reg.boardingStation && (
-                          <span className="text-slate-400 text-[10px]">
+                          <span className="text-slate-400 text-[10px] print:hidden">
                             • Stn: {reg.boardingStation}
                           </span>
                         )}
