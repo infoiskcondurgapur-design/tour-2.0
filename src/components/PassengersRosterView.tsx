@@ -24,9 +24,12 @@ import {
   Printer,
   Share2,
   Sparkles,
-  QrCode
+  QrCode,
+  Camera,
+  Upload
 } from 'lucide-react';
 import { PassengerRegistration, Tour, RefundStatus, SeatType, SEAT_TYPE_OPTIONS } from '../types';
+import { compressPassengerPhoto } from '../utils/photoHelper';
 import { PilgrimBadgesModal } from './PilgrimBadgesModal';
 import { BroadcastKitModal } from './BroadcastKitModal';
 
@@ -98,6 +101,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
   const [editBoardingStation, setEditBoardingStation] = useState('');
   const [editBoarded, setEditBoarded] = useState(false);
   const [editNotes, setEditNotes] = useState('');
+  const [editPhotoUrl, setEditPhotoUrl] = useState('');
+  const editPhotoInputRef = React.useRef<HTMLInputElement | null>(null);
   const [editStatus, setEditStatus] = useState<'paid' | 'partial' | 'unpaid' | 'refunded'>('unpaid');
 
   // Delete Confirmation Modal State
@@ -170,9 +175,11 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
       .replace(/(?:^|\s*\|\s*)\[PNR:\s*[^\]]+\]/gi, '')
       .replace(/(?:^|\s*\|\s*)\[Berth:\s*[^\]]+\]/gi, '')
       .replace(/(?:^|\s*\|\s*)\[Station:\s*[^\]]+\]/gi, '')
+      .replace(/(?:^|\s*\|\s*)\[Photo:\s*[^\]]+\]/gi, '')
       .replace(/^[\s|]+|[\s|]+$/g, '')
       .trim();
     setEditNotes(cleanUserNotes);
+    setEditPhotoUrl(reg.photoUrl || '');
     setEditStatus(reg.status);
   };
 
@@ -236,6 +243,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
 
     const updated: PassengerRegistration = {
       ...editingTarget,
+      photoUrl: editPhotoUrl || undefined,
       fullName: editFullName.trim(),
       leaderName: editLeaderName.trim() || undefined,
       gender: editGender,
@@ -769,10 +777,19 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                   <tr key={reg.id} className="hover:bg-slate-800/30 transition-colors">
                     {/* Name & Reg # */}
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="font-mono font-bold text-orange-400 text-[11px] block">
-                        {reg.registrationNumber}
-                      </span>
-                      <strong className="text-white text-sm">{reg.fullName}</strong>
+                      <div className="flex items-start gap-2.5">
+                        {reg.photoUrl && (
+                          <img
+                            src={reg.photoUrl}
+                            alt={reg.fullName}
+                            className="w-9 h-9 rounded-full object-cover border border-orange-500/40 shrink-0 mt-0.5"
+                          />
+                        )}
+                        <div>
+                          <span className="font-mono font-bold text-orange-400 text-[11px] block">
+                            {reg.registrationNumber}
+                          </span>
+                          <strong className="text-white text-sm">{reg.fullName}</strong>
                       {reg.leaderName && (
                         <span className="ml-2 inline-flex items-center gap-1 bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded text-[10px] font-semibold" title={`Group Leader: ${reg.leaderName}`}>
                           <Crown className="w-3 h-3 text-amber-400" />
@@ -819,6 +836,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                         )}
                         {reg.dateOfBirth && <span className="print:hidden">• DOB: {reg.dateOfBirth}</span>}
                         {reg.address && <span>• {reg.address}</span>}
+                      </div>
+                      </div>
                       </div>
                     </td>
 
@@ -1056,6 +1075,59 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                   Personal Information
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  {/* Passenger Photo Upload */}
+                  <div className="sm:col-span-4 flex items-center gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+                    <div className="w-12 h-12 rounded-full bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                      {editPhotoUrl ? (
+                        <img src={editPhotoUrl} alt="Passenger" className="w-full h-full object-cover" />
+                      ) : (
+                        <Users className="w-5 h-5 text-slate-500" />
+                      )}
+                    </div>
+                    <input
+                      ref={editPhotoInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const compressed = await compressPassengerPhoto(file);
+                          setEditPhotoUrl(compressed);
+                        } catch {
+                          alert('Failed to process image.');
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                    <div className="flex-1">
+                      <div className="text-slate-300 font-semibold text-xs mb-1 flex items-center gap-1.5">
+                        <Camera className="w-3.5 h-3.5 text-orange-400" />
+                        <span>Passenger Photo (যাত্রীর ছবি)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => editPhotoInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/30 rounded-lg text-[11px] font-bold cursor-pointer"
+                        >
+                          <Upload className="w-3 h-3" />
+                          <span>{editPhotoUrl ? 'Change Photo' : 'Upload Photo'}</span>
+                        </button>
+                        {editPhotoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setEditPhotoUrl('')}
+                            className="px-2.5 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 rounded-lg text-[11px] font-semibold cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="sm:col-span-2">
                     <label className="block text-slate-300 font-semibold mb-1">Full Name *</label>
                     <input

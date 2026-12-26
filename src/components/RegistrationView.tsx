@@ -35,6 +35,7 @@ import {
   DEFAULT_EMERGENCY_PHONES,
   normalizeEmergencyPhones,
 } from '../types';
+import { compressPassengerPhoto } from '../utils/photoHelper';
 import { DuplicateEntryModal } from './DuplicateEntryModal';
 import { IdCardScannerModal } from './IdCardScannerModal';
 import { BulkRegistrationModal } from './BulkRegistrationModal';
@@ -106,6 +107,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'UPI' | 'Bank Transfer'>('UPI');
   const [regDate, setRegDate] = useState(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Auto-dismissing Animated Success Popup State
   const [successPopup, setSuccessPopup] = useState<SuccessPopupData | null>(null);
@@ -240,6 +243,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     setSeatNumber('');
     setPaidAmount(0);
     setNotes('');
+    setPhotoUrl('');
     setDuplicateMatch(null);
     setPendingRegData(null);
     setShowDuplicateModal(false);
@@ -268,6 +272,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     const newReg: PassengerRegistration = {
       id: 'reg-' + Date.now(),
       registrationNumber: regId,
+      photoUrl: photoUrl || undefined,
       fullName: fullName.trim(),
       leaderName: leaderName.trim() || undefined,
       gender,
@@ -658,6 +663,61 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 placeholder="e.g. Gouranga Das Adhikari"
                 className={inputCls}
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-slate-300 font-semibold mb-1.5 text-xs flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <Camera className="w-3.5 h-3.5 text-orange-400" />
+                  <span>Passenger Photo (যাত্রীর ছবি)</span>
+                </span>
+                <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+              </label>
+              <div className="flex items-center gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-2.5">
+                <div className="w-12 h-12 rounded-full bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                  {photoUrl ? (
+                    <img src={photoUrl} alt="Passenger" className="w-full h-full object-cover" />
+                  ) : (
+                    <Users className="w-5 h-5 text-slate-500" />
+                  )}
+                </div>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressPassengerPhoto(file);
+                      setPhotoUrl(compressed);
+                    } catch {
+                      alert('Failed to process image. Please choose another photo.');
+                    }
+                    e.target.value = '';
+                  }}
+                />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/30 rounded-lg text-xs font-bold cursor-pointer transition-all"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{photoUrl ? 'Change Photo' : 'Upload Photo'}</span>
+                  </button>
+                  {photoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setPhotoUrl('')}
+                      className="px-2.5 py-1.5 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 rounded-lg text-xs font-semibold cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="sm:col-span-2">
