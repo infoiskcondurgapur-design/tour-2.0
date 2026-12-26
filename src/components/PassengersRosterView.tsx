@@ -600,9 +600,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-5 gap-2 mt-2 pt-2 border-t border-slate-300 text-[11px]">
+          <div className="grid grid-cols-4 gap-2 mt-2 pt-2 border-t border-slate-300 text-[11px]">
             <div><strong>Pilgrims:</strong> {filteredRegistrations.length}</div>
-            <div><strong>Agreed:</strong> {formatINR(totalAgreed)}</div>
             <div><strong>Paid:</strong> {formatINR(totalCollected)}</div>
             <div><strong>Net In-Hand:</strong> {formatINR(netInHand)}</div>
             <div><strong>Due:</strong> {formatINR(totalDue)}</div>
@@ -747,15 +746,15 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
             <thead className="bg-slate-950/70 text-slate-400 uppercase font-semibold border-b border-slate-800">
               <tr>
                 <th className="py-3.5 px-4">Reg # & Pilgrim Name</th>
-                <th className="py-3.5 px-4">Tour / Yatra</th>
+                <th className="py-3.5 px-4 print:hidden">Tour / Yatra</th>
                 <th className="py-3.5 px-4">Contact</th>
-                <th className="py-3.5 px-4 text-right">Agreed Fee</th>
+                <th className="py-3.5 px-4 text-right print:hidden">Agreed Fee</th>
                 <th className="py-3.5 px-4 text-right">Paid</th>
                 <th className="py-3.5 px-4 text-center">User Refund Status</th>
                 <th className="py-3.5 px-4 text-right">Net In-Hand</th>
                 <th className="py-3.5 px-4 text-right">Due</th>
                 <th className="py-3.5 px-4 text-center">Status</th>
-                <th className="py-3.5 px-4 text-center">Boarding</th>
+                <th className="py-3.5 px-4 text-center print:hidden">Boarding</th>
                 <th className="py-3.5 px-4 text-center print:hidden">Actions</th>
               </tr>
             </thead>
@@ -814,17 +813,17 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                           </span>
                         )}
                         {reg.emergencyPhone && (
-                          <span className="text-slate-400 text-[10px]">
+                          <span className="text-slate-400 text-[10px] print:hidden">
                             • Emerg: {reg.emergencyPhone}
                           </span>
                         )}
-                        {reg.dateOfBirth && <span>• DOB: {reg.dateOfBirth}</span>}
+                        {reg.dateOfBirth && <span className="print:hidden">• DOB: {reg.dateOfBirth}</span>}
                         {reg.address && <span>• {reg.address}</span>}
                       </div>
                     </td>
 
                     {/* Tour */}
-                    <td className="py-3 px-4 whitespace-nowrap text-slate-300 font-medium">
+                    <td className="py-3 px-4 whitespace-nowrap text-slate-300 font-medium print:hidden">
                       <span className="inline-flex items-center gap-1.5">
                         <Compass className="w-3.5 h-3.5 text-orange-400" />
                         {reg.tourName}
@@ -840,7 +839,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                     </td>
 
                     {/* Agreed Fee */}
-                    <td className="py-3 px-4 text-right font-mono font-medium whitespace-nowrap text-slate-300">
+                    <td className="py-3 px-4 text-right font-mono font-medium whitespace-nowrap text-slate-300 print:hidden">
                       {formatINR(reg.agreedFee)}
                     </td>
 
@@ -922,7 +921,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                     </td>
 
                     {/* Boarding 1-Tap Toggle */}
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
+                    <td className="py-3 px-4 text-center whitespace-nowrap print:hidden">
                       <button
                         onClick={() => handleToggleBoarding(reg)}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
