@@ -59,6 +59,13 @@ import {
   setCustomSupabaseCredentials,
   clearCustomSupabaseCredentials
 } from './lib/supabase';
+import {
+  DEFAULT_GSHEET_SPREADSHEET_URL,
+  GOOGLE_APPS_SCRIPT_CODE,
+  getGoogleSheetWebhookUrl,
+  setGoogleSheetWebhookUrl,
+  syncAllToGoogleSheet,
+} from './lib/googleSheets';
 
 const TX_STORAGE_KEY = 'real_finance_dashboard_data_v1';
 const REG_STORAGE_KEY = 'real_finance_registrations_v1';
@@ -130,6 +137,9 @@ export function App() {
   const [customUrlInput, setCustomUrlInput] = useState(() => getActiveSupabaseConfig().url);
   const [customKeyInput, setCustomKeyInput] = useState(() => getActiveSupabaseConfig().key);
   const [showCredentialInputs, setShowCredentialInputs] = useState(false);
+  const [gsheetWebhookInput, setGsheetWebhookInput] = useState(() => getGoogleSheetWebhookUrl());
+  const [gsheetSavedNotice, setGsheetSavedNotice] = useState<string | null>(null);
+  const [copiedAppsScript, setCopiedAppsScript] = useState(false);
 
   // Cloud Database (Supabase) Sync & Realtime Listener
   useEffect(() => {
@@ -2023,6 +2033,73 @@ export function App() {
                         Reset Defaults
                       </button>
                     </div>
+                  </div>
+                </div>
+
+                {/* Google Sheets Auto-Sync Setup */}
+                <div className="bg-slate-950 border border-emerald-500/30 rounded-xl p-4 space-y-3">
+                  <div className="font-bold text-emerald-400 text-xs flex items-center justify-between flex-wrap gap-2">
+                    <span>Google Sheets Auto-Sync (স্বয়ংক্রিয় সেভ):</span>
+                    <a
+                      href={DEFAULT_GSHEET_SPREADSHEET_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-300 hover:text-emerald-200 flex items-center gap-1 font-semibold underline"
+                    >
+                      Open Tour 2.0 Google Sheet <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                  <p className="text-slate-400 text-xs leading-relaxed">
+                    Google Sheet-এ প্রতিটি নতুন এন্ট্রি স্বয়ংক্রিয়ভাবে সেভ করতে নিচের Apps Script কোডটি ওই Sheet-এর <strong>Extensions → Apps Script</strong>-এ পেস্ট করে <strong>Deploy → Web app (Anyone)</strong> করুন এবং পাওয়া URL-টি এখানে সেভ করুন:
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="url"
+                      value={gsheetWebhookInput}
+                      onChange={(e) => setGsheetWebhookInput(e.target.value)}
+                      placeholder="https://script.google.com/macros/s/.../exec"
+                      className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGoogleSheetWebhookUrl(gsheetWebhookInput);
+                        setGsheetSavedNotice('Webhook URL saved!');
+                        setTimeout(() => setGsheetSavedNotice(null), 3000);
+                      }}
+                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold cursor-pointer"
+                    >
+                      Save URL
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_CODE);
+                        setCopiedAppsScript(true);
+                        setTimeout(() => setCopiedAppsScript(false), 2500);
+                      }}
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700 cursor-pointer"
+                    >
+                      {copiedAppsScript ? '✓ Apps Script Copied!' : 'Copy Apps Script Code'}
+                    </button>
+                    {getGoogleSheetWebhookUrl() && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await syncAllToGoogleSheet(registrations, tours, transactions);
+                          setGsheetSavedNotice(ok ? '✓ All data pushed to Google Sheet!' : 'Sync failed — check URL');
+                          setTimeout(() => setGsheetSavedNotice(null), 3500);
+                        }}
+                        className="px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-bold cursor-pointer"
+                      >
+                        Sync All Now
+                      </button>
+                    )}
+                    {gsheetSavedNotice && (
+                      <span className="text-xs text-emerald-400 font-semibold">{gsheetSavedNotice}</span>
+                    )}
                   </div>
                 </div>
 

@@ -1,5 +1,12 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Tour, PassengerRegistration, FinancialTransaction, SeatType, SEAT_TYPE_OPTIONS, normalizeEmergencyPhones } from '../types';
+import {
+  syncRegistrationToGoogleSheet,
+  deleteRegistrationFromGoogleSheet,
+  syncTourToGoogleSheet,
+  deleteTourFromGoogleSheet,
+  syncTransactionToGoogleSheet,
+} from './googleSheets';
 
 const DEFAULT_URL = import.meta.env.VITE_SUPABASE_URL || 'https://mjwmheedvdabxhsihixc.supabase.co';
 const DEFAULT_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qd21oZWVkdmRhYnhoc2loaXhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzNDUxNjEsImV4cCI6MjEwODkyMTE2MX0.BbCnFJy2aIVOFo9i7Yb_KW8_9H4OY5BJgq8KZ4qaeRg';
@@ -425,6 +432,7 @@ export async function fetchToursFromDb(): Promise<Tour[] | null> {
 }
 
 export async function upsertTourInDb(tour: Tour): Promise<boolean> {
+  syncTourToGoogleSheet(tour);
   const client = getActiveSupabaseClient();
   if (!client) return false;
   try {
@@ -441,6 +449,7 @@ export async function upsertTourInDb(tour: Tour): Promise<boolean> {
 }
 
 export async function deleteTourFromDb(tourId: string): Promise<boolean> {
+  deleteTourFromGoogleSheet(tourId);
   const client = getActiveSupabaseClient();
   if (!client) return false;
   try {
@@ -476,6 +485,7 @@ export async function fetchRegistrationsFromDb(): Promise<PassengerRegistration[
 let extraRegistrationColumnsSupported: boolean | null = null;
 
 export async function upsertRegistrationInDb(reg: PassengerRegistration): Promise<boolean> {
+  syncRegistrationToGoogleSheet(reg);
   const client = getActiveSupabaseClient();
   if (!client) return false;
   try {
@@ -513,6 +523,7 @@ export async function upsertRegistrationInDb(reg: PassengerRegistration): Promis
 }
 
 export async function deleteRegistrationFromDb(regId: string): Promise<boolean> {
+  deleteRegistrationFromGoogleSheet(regId);
   const client = getActiveSupabaseClient();
   if (!client) return false;
   try {
@@ -545,6 +556,7 @@ export async function fetchTransactionsFromDb(): Promise<FinancialTransaction[] 
 }
 
 export async function upsertTransactionInDb(tx: FinancialTransaction): Promise<boolean> {
+  syncTransactionToGoogleSheet(tx);
   const client = getActiveSupabaseClient();
   if (!client) return false;
   try {
