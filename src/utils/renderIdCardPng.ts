@@ -206,16 +206,11 @@ export async function renderIdCardToPngBlob(
   const contactLabel = pilgrim.phoneNumber || '—';
   drawTruncatedText(ctx, contactLabel, leftX + leftW - rowPadX, row3Y, leftW - 220, 'right');
 
-  // Full-width Emergency Footer above bottom bar
+  // Full-width Centered Emergency Footer above bottom bar
   const emergY = H - 46;
   ctx.fillStyle = '#be123c';
-  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('EMERG:', 56, emergY);
-
-  ctx.fillStyle = '#be123c';
-  ctx.font = '800 36px ui-monospace, SFMono-Regular, Menlo, monospace';
-  drawTruncatedText(ctx, DEFAULT_EMERGENCY_PHONES, W - 56, emergY, W - 260, 'right');
+  ctx.font = '800 34px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawTruncatedText(ctx, `EMERG: ${DEFAULT_EMERGENCY_PHONES}`, W / 2, emergY, W - 80, 'center');
 
   // Right Column: QR Box
   ctx.fillStyle = '#ffffff';

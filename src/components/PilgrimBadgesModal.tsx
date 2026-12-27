@@ -521,7 +521,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                       </div>
 
                       {/* Full-Width Emergency Footer */}
-                      <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+                      <div className="flex items-center justify-center gap-2 px-1 pt-0.5">
                         <span className="text-[11px] text-rose-400 print:text-rose-700 uppercase font-extrabold flex items-center gap-1 flex-shrink-0">
                           <Phone className="w-3 h-3" />
                           <span>EMERG:</span>
