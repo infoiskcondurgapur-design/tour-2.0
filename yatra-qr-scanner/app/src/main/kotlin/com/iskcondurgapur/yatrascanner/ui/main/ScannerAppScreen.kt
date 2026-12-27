@@ -280,7 +280,7 @@ fun ScannerAppScreen() {
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Yatra QR Scanner",
+                            text = "BhaktiYatra",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 18.sp
                         )

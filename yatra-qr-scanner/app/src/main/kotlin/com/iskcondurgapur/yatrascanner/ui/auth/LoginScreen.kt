@@ -1,6 +1,7 @@
 package com.iskcondurgapur.yatrascanner.ui.auth
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.iskcondurgapur.yatrascanner.R
 import com.iskcondurgapur.yatrascanner.ui.theme.OrangeBorder
 import com.iskcondurgapur.yatrascanner.ui.theme.OrangeContainer
 import com.iskcondurgapur.yatrascanner.ui.theme.OrangeDeep
@@ -110,30 +114,24 @@ fun LoginScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // Branding Header
-            Box(
+            Image(
+                painter = painterResource(id = R.drawable.bhaktiyatra_logo),
+                contentDescription = "BhaktiYatra Logo",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(76.dp)
-                    .clip(CircleShape)
-                    .background(OrangePrimary),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.QrCodeScanner,
-                    contentDescription = "Yatra QR Scanner",
-                    tint = WhitePure,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
+                    .size(88.dp)
+                    .clip(RoundedCornerShape(22.dp))
+            )
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Yatra QR Scanner",
-                    fontSize = 24.sp,
+                    text = "BhaktiYatra",
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = SlateInk
                 )
                 Text(
-                    text = "ISKCON DURGAPUR • v1.6",
+                    text = "ISKCON DURGAPUR • v1.7",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = OrangeDeep,
