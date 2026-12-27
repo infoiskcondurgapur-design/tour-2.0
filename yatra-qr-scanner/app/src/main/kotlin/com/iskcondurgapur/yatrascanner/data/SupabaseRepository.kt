@@ -125,31 +125,33 @@ class SupabaseRepository(context: Context) {
 
     /**
      * Verifies if a scanned passNumber exists in the database.
-     * Checks local synced cache first; if not found, performs a live Supabase lookup.
+     * Fetches the latest record from Supabase when online so Room/Seat/Payment updates
+     * appear immediately; falls back to local synced cache if offline.
      */
     suspend fun verifyPassInDatabase(passNumber: String): RegisteredPass? = withContext(Dispatchers.IO) {
         val normalized = normalizePassNumber(passNumber)
         if (normalized.isEmpty()) return@withContext null
 
-        val cached = loadCachedRegistrations().firstOrNull {
-            normalizePassNumber(it.registrationNumber) == normalized
-        }
-        if (cached != null) return@withContext cached
-
-        // Fallback to live lookup in case this devotee registered moments ago
-        return@withContext try {
+        val liveMatch = try {
             val encoded = URLEncoder.encode(normalized, "UTF-8")
             val json = httpGet(
                 "$SUPABASE_URL/rest/v1/tour_registrations?select=*&registration_number=ilike.$encoded&limit=1"
             )
             val found = parseRegistrationsJson(json).firstOrNull()
             if (found != null) {
-                val updated = listOf(found) + loadCachedRegistrations()
+                val updated = listOf(found) + loadCachedRegistrations().filterNot {
+                    normalizePassNumber(it.registrationNumber) == normalized
+                }
                 saveRegistrationsToCache(updated)
             }
             found
         } catch (_: Exception) {
             null
+        }
+        if (liveMatch != null) return@withContext liveMatch
+
+        return@withContext loadCachedRegistrations().firstOrNull {
+            normalizePassNumber(it.registrationNumber) == normalized
         }
     }
 
