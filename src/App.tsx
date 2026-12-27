@@ -36,6 +36,7 @@ import { RegistrationView } from './components/RegistrationView';
 import { PassengersRosterView } from './components/PassengersRosterView';
 import { ToursView } from './components/ToursView';
 import { SeatAllocationView } from './components/SeatAllocationView';
+import { RoomAllocationView } from './components/RoomAllocationView';
 import { ExpensesView } from './components/ExpensesView';
 import { PublicRegistrationView } from './components/PublicRegistrationView';
 import { PilgrimBadgesModal } from './components/PilgrimBadgesModal';
@@ -71,7 +72,7 @@ const TX_STORAGE_KEY = 'real_finance_dashboard_data_v1';
 const REG_STORAGE_KEY = 'real_finance_registrations_v1';
 const TOURS_STORAGE_KEY = 'real_finance_tours_v1';
 
-export type AppViewType = 'dashboard' | 'registration' | 'roster' | 'tours' | 'seats' | 'expenses' | 'public_register';
+export type AppViewType = 'dashboard' | 'registration' | 'roster' | 'tours' | 'seats' | 'rooms' | 'expenses' | 'public_register';
 
 export function App() {
   const [currentView, setCurrentView] = useState<AppViewType>(() => {
@@ -744,6 +745,7 @@ export function App() {
           toursCount={tours.length}
           passengersCount={registrations.length}
           allocatedSeatsCount={allocatedSeatsCount}
+          allocatedRoomsCount={registrations.filter(r => r.roomNumber).length}
           expensesCount={expensesCount}
           onOpenIdCards={() => setShowGlobalIdCardsModal(true)}
         />
@@ -771,6 +773,7 @@ export function App() {
               toursCount={tours.length}
               passengersCount={registrations.length}
               allocatedSeatsCount={allocatedSeatsCount}
+              allocatedRoomsCount={registrations.filter(r => r.roomNumber).length}
               expensesCount={expensesCount}
               onOpenIdCards={() => {
                 setMobileMenuOpen(false);
@@ -978,6 +981,13 @@ export function App() {
               onClearAllSeatsForTour={handleClearAllSeatsForTour}
               onUpdateRegistration={handleUpdateRegistration}
               onDeleteRegistration={handleDeleteRegistration}
+              initialTour={selectedTour !== 'ALL' ? selectedTour : undefined}
+            />
+          ) : currentView === 'rooms' ? (
+            <RoomAllocationView
+              tours={tours}
+              registrations={registrations}
+              onUpdateRegistration={handleUpdateRegistration}
               initialTour={selectedTour !== 'ALL' ? selectedTour : undefined}
             />
           ) : currentView === 'expenses' ? (

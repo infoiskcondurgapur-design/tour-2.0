@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Users,
   Armchair,
+  BedDouble,
   Receipt,
   Globe,
   QrCode
@@ -14,8 +15,8 @@ import {
 import { ThemeToggle } from '../context/ThemeContext';
 
 interface SidebarProps {
-  currentView: 'dashboard' | 'registration' | 'roster' | 'tours' | 'seats' | 'expenses' | 'public_register';
-  setCurrentView: (view: 'dashboard' | 'registration' | 'roster' | 'tours' | 'seats' | 'expenses' | 'public_register') => void;
+  currentView: 'dashboard' | 'registration' | 'roster' | 'tours' | 'seats' | 'rooms' | 'expenses' | 'public_register';
+  setCurrentView: (view: 'dashboard' | 'registration' | 'roster' | 'tours' | 'seats' | 'rooms' | 'expenses' | 'public_register') => void;
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
   totalEarning: number;
@@ -24,6 +25,7 @@ interface SidebarProps {
   toursCount: number;
   passengersCount: number;
   allocatedSeatsCount?: number;
+  allocatedRoomsCount?: number;
   expensesCount?: number;
   onOpenIdCards?: () => void;
 }
@@ -39,6 +41,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   toursCount,
   passengersCount,
   allocatedSeatsCount = 0,
+  allocatedRoomsCount = 0,
   expensesCount = 0,
   onOpenIdCards,
 }) => {
@@ -80,6 +83,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Seat Allocation',
       icon: Armchair,
       badge: allocatedSeatsCount > 0 ? `${allocatedSeatsCount}` : null,
+    },
+    {
+      id: 'rooms' as const,
+      label: 'Room Allocation',
+      icon: BedDouble,
+      badge: allocatedRoomsCount > 0 ? `${allocatedRoomsCount}` : null,
     },
     {
       id: 'expenses' as const,
