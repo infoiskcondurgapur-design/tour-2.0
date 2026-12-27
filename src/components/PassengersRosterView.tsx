@@ -105,6 +105,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
   const editPhotoInputRef = React.useRef<HTMLInputElement | null>(null);
   const [editAadhaarUrl, setEditAadhaarUrl] = useState('');
   const editAadhaarInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [editRoomNumber, setEditRoomNumber] = useState('');
   const [editStatus, setEditStatus] = useState<'paid' | 'partial' | 'unpaid' | 'refunded'>('unpaid');
 
   // Delete Confirmation Modal State
@@ -179,11 +180,13 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
       .replace(/(?:^|\s*\|\s*)\[Station:\s*[^\]]+\]/gi, '')
       .replace(/(?:^|\s*\|\s*)\[Photo:\s*[^\]]+\]/gi, '')
       .replace(/(?:^|\s*\|\s*)\[Aadhaar:\s*[^\]]+\]/gi, '')
+      .replace(/(?:^|\s*\|\s*)\[Room:\s*[^\]]+\]/gi, '')
       .replace(/^[\s|]+|[\s|]+$/g, '')
       .trim();
     setEditNotes(cleanUserNotes);
     setEditPhotoUrl(reg.photoUrl || '');
     setEditAadhaarUrl(reg.aadhaarUrl || '');
+    setEditRoomNumber(reg.roomNumber || '');
     setEditStatus(reg.status);
   };
 
@@ -249,6 +252,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
       ...editingTarget,
       photoUrl: editPhotoUrl || undefined,
       aadhaarUrl: editAadhaarUrl || undefined,
+      roomNumber: editRoomNumber.trim() || undefined,
       fullName: editFullName.trim(),
       leaderName: editLeaderName.trim() || undefined,
       gender: editGender,
@@ -814,6 +818,11 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                             Seat/Berth: {reg.seatNumber}
                           </span>
                         )}
+                        {reg.roomNumber && (
+                          <span className="bg-purple-500/15 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 rounded font-mono font-bold text-[10px]">
+                            Room: {reg.roomNumber}
+                          </span>
+                        )}
                         {reg.pnrNumber && (
                           <span className="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-1.5 py-0.2 rounded font-mono font-bold text-[10px]">
                             🚆 PNR: {reg.pnrNumber}
@@ -1316,6 +1325,16 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                       onChange={(e) => setEditSeatNumber(e.target.value)}
                       placeholder="e.g. 1A, 12, S-3"
                       className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-2 text-white font-mono uppercase focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Room No (রুম নং)</label>
+                    <input
+                      type="text"
+                      value={editRoomNumber}
+                      onChange={(e) => setEditRoomNumber(e.target.value)}
+                      placeholder="e.g. 101, B-204"
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 rounded-xl px-3 py-2 text-white font-mono uppercase focus:outline-none"
                     />
                   </div>
                   <div>

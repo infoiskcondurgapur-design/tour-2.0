@@ -28,6 +28,8 @@ data class RegisteredPass(
     val agreedFee: Double = 0.0,
     val paidAmount: Double = 0.0,
     val dueAmount: Double = 0.0,
+    val gender: String = "",
+    val roomNumber: String = "",
     val photoUrl: String = "",
     val aadhaarUrl: String = ""
 )
@@ -55,6 +57,7 @@ data class NewRegistrationInput(
     val paymentMethod: String,
     val vehicleName: String,
     val seatNumber: String,
+    val roomNumber: String = "",
     val notes: String,
     val photoBase64: String = "",
     val aadhaarBase64: String = ""
@@ -199,6 +202,9 @@ class SupabaseRepository(context: Context) {
                 if (input.aadhaarBase64.isNotEmpty()) {
                     noteParts.add("[Aadhaar: ${input.aadhaarBase64}]")
                 }
+                if (input.roomNumber.trim().isNotEmpty()) {
+                    noteParts.add("[Room: ${input.roomNumber.trim().uppercase()}]")
+                }
                 val combinedNotes = noteParts.joinToString(" | ")
 
                 val payload = JSONObject().apply {
@@ -266,6 +272,8 @@ class SupabaseRepository(context: Context) {
                     agreedFee = agreed,
                     paidAmount = paid,
                     dueAmount = due,
+                    gender = input.gender,
+                    roomNumber = input.roomNumber.trim().uppercase(),
                     photoUrl = input.photoBase64,
                     aadhaarUrl = input.aadhaarBase64
                 )
@@ -295,6 +303,8 @@ class SupabaseRepository(context: Context) {
                 put("agreed_fee", item.agreedFee)
                 put("paid_amount", item.paidAmount)
                 put("due_amount", item.dueAmount)
+                put("gender", item.gender)
+                put("room_number", item.roomNumber)
                 put("photo_url", item.photoUrl)
                 put("aadhaar_url", item.aadhaarUrl)
             })
@@ -330,6 +340,13 @@ class SupabaseRepository(context: Context) {
                     Regex("\\[Aadhaar:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
                         .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
                 }
+                val directRoom = obj.optString("room_number").takeUnless { it == "null" } ?: ""
+                val extractedRoom = if (directRoom.isNotEmpty()) {
+                    directRoom
+                } else {
+                    Regex("\\[Room:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
+                        .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                }
                 list.add(
                     RegisteredPass(
                         id = obj.optString("id"),
@@ -344,6 +361,8 @@ class SupabaseRepository(context: Context) {
                         agreedFee = obj.optDouble("agreed_fee", 0.0),
                         paidAmount = obj.optDouble("paid_amount", 0.0),
                         dueAmount = obj.optDouble("due_amount", 0.0),
+                        gender = obj.optString("gender").takeUnless { it == "null" } ?: "",
+                        roomNumber = extractedRoom,
                         photoUrl = extractedPhoto,
                         aadhaarUrl = extractedAadhaar
                     )

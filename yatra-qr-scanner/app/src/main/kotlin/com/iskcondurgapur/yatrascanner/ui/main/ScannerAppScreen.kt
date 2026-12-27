@@ -251,6 +251,11 @@ fun ScannerAppScreen() {
                             leaderName = dbMatch.leaderName.ifBlank { parsed.leaderName },
                             seatInfo = seatMerged,
                             status = dbMatch.status.uppercase(),
+                            gender = dbMatch.gender,
+                            roomNumber = dbMatch.roomNumber,
+                            agreedFee = dbMatch.agreedFee,
+                            paidAmount = dbMatch.paidAmount,
+                            dueAmount = dbMatch.dueAmount,
                             photoUrl = dbMatch.photoUrl,
                             aadhaarUrl = dbMatch.aadhaarUrl
                         )
@@ -448,6 +453,8 @@ fun ScannerAppScreen() {
                             val outcome = scanOutcome!!
                             ScannedOutcomeView(
                                 outcome = outcome,
+                                isAdmin = isAdmin,
+                                registeredPasses = registeredPasses,
                                 onCallPhone = dialPhone,
                                 onUndo = {
                                     if (!outcome.alreadyTaken) {
@@ -483,6 +490,16 @@ fun ScannerAppScreen() {
                                     SupabaseRepository.normalizePassNumber(rec.passNumber)
                             }
                             val passData = parsedRec.copy(
+                                seatInfo = listOf(matchedPass?.vehicleName ?: "", matchedPass?.seatNumber ?: "")
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" - ")
+                                    .ifEmpty { parsedRec.seatInfo },
+                                status = matchedPass?.status?.uppercase() ?: parsedRec.status,
+                                gender = matchedPass?.gender ?: "",
+                                roomNumber = matchedPass?.roomNumber ?: "",
+                                agreedFee = matchedPass?.agreedFee ?: 0.0,
+                                paidAmount = matchedPass?.paidAmount ?: 0.0,
+                                dueAmount = matchedPass?.dueAmount ?: 0.0,
                                 photoUrl = matchedPass?.photoUrl ?: "",
                                 aadhaarUrl = matchedPass?.aadhaarUrl ?: ""
                             )
@@ -785,6 +802,8 @@ private fun ScannerLiveView(
 @Composable
 private fun ScannedOutcomeView(
     outcome: ScanCheckInOutcome,
+    isAdmin: Boolean,
+    registeredPasses: List<RegisteredPass>,
     onCallPhone: (String) -> Unit,
     onUndo: () -> Unit,
     onScanNext: () -> Unit
@@ -969,10 +988,137 @@ private fun ScannedOutcomeView(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (record.phone.isNotEmpty()) {
-                        DetailRow("Mobile No", record.phone, highlight = true)
+                        DetailRow("Contact No", record.phone, highlight = true)
+                    }
+                    if (outcome.passData.gender.isNotEmpty()) {
+                        DetailRow("Gender", outcome.passData.gender)
                     }
                     if (record.leaderName.isNotEmpty()) {
                         DetailRow("Group Leader", record.leaderName, highlight = true)
+                    }
+
+                    if (isAdmin) {
+                        val seatDisplay = listOfNotNull(
+                            outcome.passData.seatInfo.takeIf { it.isNotBlank() },
+                            outcome.passData.travelClass.takeIf { it.isNotBlank() },
+                            outcome.passData.pnr.takeIf { it.isNotBlank() }?.let { "PNR: $it" }
+                        ).joinToString(" • ").ifEmpty { "Not Assigned" }
+                        DetailRow("Train Seat No", seatDisplay, highlight = outcome.passData.seatInfo.isNotBlank())
+
+                        val roomNo = outcome.passData.roomNumber.trim()
+                        DetailRow(
+                            "Room No",
+                            roomNo.ifEmpty { "Not Assigned" },
+                            highlight = roomNo.isNotEmpty()
+                        )
+
+                        if (roomNo.isNotEmpty()) {
+                            val currentPassNorm = SupabaseRepository.normalizePassNumber(record.passNumber)
+                            val roommates = registeredPasses.filter { other ->
+                                other.roomNumber.trim().equals(roomNo, ignoreCase = true) &&
+                                    other.tourName.equals(record.tourName, ignoreCase = true) &&
+                                    SupabaseRepository.normalizePassNumber(other.registrationNumber) != currentPassNorm
+                            }
+                            Surface(
+                                color = OrangeSoft,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, OrangeBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Roommates in Room $roomNo (${roommates.size})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = OrangeDeep
+                                    )
+                                    if (roommates.isEmpty()) {
+                                        Text(
+                                            text = "এই রুমে অন্য কোনো যাত্রী অ্যাসাইন করা নেই",
+                                            fontSize = 12.sp,
+                                            color = SlateMuted
+                                        )
+                                    } else {
+                                        roommates.forEach { mate ->
+                                            val matePhone = if (mate.phoneNumber.isNotBlank()) " • ${mate.phoneNumber}" else ""
+                                            Text(
+                                                text = "• ${mate.fullName} (#${mate.registrationNumber})$matePhone",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = SlateInk
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Payment Details Card (Total, Paid, Due)
+                        val totalAmt = outcome.passData.agreedFee.toInt()
+                        val paidAmt = outcome.passData.paidAmount.toInt()
+                        val dueAmt = outcome.passData.dueAmount.toInt()
+                        val payStatus = outcome.passData.status.ifBlank { "UNPAID" }.uppercase()
+                        Surface(
+                            color = WhitePure,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, SlateLightBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "PAYMENT DETAILS",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SlateMuted
+                                    )
+                                    Surface(
+                                        color = if (dueAmt == 0 && totalAmt > 0) EmeraldSoft else RoseSoft,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = payStatus,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (dueAmt == 0 && totalAmt > 0) EmeraldVerified else RoseEmergency,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text("Total", fontSize = 10.sp, color = SlateMuted, fontWeight = FontWeight.SemiBold)
+                                        Text("₹$totalAmt", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = SlateInk)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Paid", fontSize = 10.sp, color = SlateMuted, fontWeight = FontWeight.SemiBold)
+                                        Text("₹$paidAmt", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = EmeraldVerified)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text("Due", fontSize = 10.sp, color = SlateMuted, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "₹$dueAmt",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (dueAmt > 0) RoseEmergency else SlateMuted
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Today's Full Check-In/Out, Prasadam & Class Status Grid

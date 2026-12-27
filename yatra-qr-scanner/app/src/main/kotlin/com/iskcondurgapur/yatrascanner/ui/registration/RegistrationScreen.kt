@@ -119,6 +119,7 @@ fun RegistrationScreen(
     var paymentMethod by remember { mutableStateOf("Cash") }
     var vehicleName by remember { mutableStateOf("") }
     var seatNumber by remember { mutableStateOf("") }
+    var roomNumber by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var photoBase64 by remember { mutableStateOf("") }
     var photoPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -277,6 +278,7 @@ fun RegistrationScreen(
                     paidAmountText = "0"
                     vehicleName = ""
                     seatNumber = ""
+                    roomNumber = ""
                     notes = ""
                     photoBase64 = ""
                     photoPreviewBitmap = null
@@ -724,6 +726,15 @@ fun RegistrationScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f)
             )
+            OutlinedTextField(
+                value = roomNumber,
+                onValueChange = { roomNumber = it },
+                label = { Text("Room No.") },
+                singleLine = true,
+                colors = fieldColors,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            )
         }
 
         OutlinedTextField(
@@ -772,6 +783,7 @@ fun RegistrationScreen(
                             paymentMethod = paymentMethod,
                             vehicleName = vehicleName,
                             seatNumber = seatNumber,
+                            roomNumber = roomNumber,
                             notes = notes,
                             photoBase64 = photoBase64,
                             aadhaarBase64 = aadhaarBase64

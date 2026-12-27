@@ -222,6 +222,9 @@ export function regToDb(p: PassengerRegistration) {
   if (p.aadhaarUrl) {
     parts.push(`[Aadhaar: ${p.aadhaarUrl}]`);
   }
+  if (p.roomNumber) {
+    parts.push(`[Room: ${p.roomNumber}]`);
+  }
 
   const combinedNotes = parts.join(' | ') || null;
 
@@ -335,6 +338,13 @@ export function regFromDb(r: any): PassengerRegistration {
     if (match && match[1]) aadhaarUrl = match[1].trim();
   }
 
+  // Extract roomNumber
+  let roomNumber = r.room_number || undefined;
+  if (!roomNumber && notesStr) {
+    const match = notesStr.match(/\[Room:\s*([^\]]+)\]/i);
+    if (match && match[1]) roomNumber = match[1].trim();
+  }
+
   // Extract genuine user notes by stripping all system tags
   const cleanNotes = notesStr
     .replace(/(?:^|\s*\|\s*)Seat Type:\s*[^|,\n\]]+/gi, '')
@@ -349,6 +359,7 @@ export function regFromDb(r: any): PassengerRegistration {
     .replace(/(?:^|\s*\|\s*)\[Station:\s*[^\]]+\]/gi, '')
     .replace(/(?:^|\s*\|\s*)\[Photo:\s*[^\]]+\]/gi, '')
     .replace(/(?:^|\s*\|\s*)\[Aadhaar:\s*[^\]]+\]/gi, '')
+    .replace(/(?:^|\s*\|\s*)\[Room:\s*[^\]]+\]/gi, '')
     .replace(/^[\s|]+|[\s|]+$/g, '')
     .trim();
 
@@ -357,6 +368,7 @@ export function regFromDb(r: any): PassengerRegistration {
     registrationNumber: r.registration_number,
     photoUrl,
     aadhaarUrl,
+    roomNumber,
     fullName: r.full_name,
     leaderName,
     gender: r.gender || undefined,
