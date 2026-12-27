@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.FreeBreakfast
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.LunchDining
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -355,7 +356,29 @@ fun ScannerAppScreen() {
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     icon = { Icon(Icons.Rounded.History, contentDescription = "Records") },
-                    label = { Text("Records (${todayRecords.size})", fontWeight = FontWeight.Bold) },
+                    label = { Text("Records (${todayRecords.size})", fontWeight = FontWeight.Bold, maxLines = 1) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = OrangePrimary,
+                        selectedTextColor = OrangePrimary,
+                        indicatorColor = OrangeContainer,
+                        unselectedIconColor = SlateMuted,
+                        unselectedTextColor = SlateMuted
+                    )
+                )
+                val pendingCheckInCount = remember(registeredPasses, todayRecords, activeSession) {
+                    val scannedKeys = todayRecords
+                        .filter { it.session == activeSession }
+                        .map { SupabaseRepository.normalizePassNumber(it.passNumber) }
+                        .toSet()
+                    registeredPasses.count {
+                        SupabaseRepository.normalizePassNumber(it.registrationNumber) !in scannedKeys
+                    }
+                }
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Rounded.HourglassEmpty, contentDescription = "Pending") },
+                    label = { Text("Pending ($pendingCheckInCount)", fontWeight = FontWeight.Bold, maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = OrangePrimary,
                         selectedTextColor = OrangePrimary,
@@ -366,10 +389,10 @@ fun ScannerAppScreen() {
                 )
                 if (isAdmin) {
                     NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
                         icon = { Icon(Icons.Rounded.PersonAdd, contentDescription = "New Registration") },
-                        label = { Text("Register", fontWeight = FontWeight.Bold) },
+                        label = { Text("Register", fontWeight = FontWeight.Bold, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = OrangePrimary,
                             selectedTextColor = OrangePrimary,
@@ -476,6 +499,56 @@ fun ScannerAppScreen() {
                         registeredPasses = registeredPasses,
                         activeSession = activeSession,
                         isAdmin = isAdmin,
+                        initialPendingTab = false,
+                        sessionFilter = historySessionFilter,
+                        onSessionFilterChange = { historySessionFilter = it },
+                        searchQuery = searchQuery,
+                        onSearchChange = { searchQuery = it },
+                        onClearAll = {
+                            records = checkInRepo.clearAll()
+                        },
+                        onSelectRecord = { rec ->
+                            val parsedRec = QrPassParser.parse(rec.rawText, rec.timestampMillis)
+                            val matchedPass = registeredPasses.firstOrNull {
+                                SupabaseRepository.normalizePassNumber(it.registrationNumber) ==
+                                    SupabaseRepository.normalizePassNumber(rec.passNumber)
+                            }
+                            val passData = parsedRec.copy(
+                                seatInfo = listOf(matchedPass?.vehicleName ?: "", matchedPass?.seatNumber ?: "")
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" - ")
+                                    .ifEmpty { parsedRec.seatInfo },
+                                status = matchedPass?.status?.uppercase() ?: parsedRec.status,
+                                gender = matchedPass?.gender ?: "",
+                                roomNumber = matchedPass?.roomNumber ?: "",
+                                agreedFee = matchedPass?.agreedFee ?: 0.0,
+                                paidAmount = matchedPass?.paidAmount ?: 0.0,
+                                dueAmount = matchedPass?.dueAmount ?: 0.0,
+                                photoUrl = matchedPass?.photoUrl ?: "",
+                                aadhaarUrl = matchedPass?.aadhaarUrl ?: ""
+                            )
+                            val statuses = checkInRepo.getTodayStatusesForPass(records, rec.passKey, todayKey)
+                            scanOutcome = ScanCheckInOutcome(
+                                record = rec,
+                                passData = passData,
+                                alreadyTaken = true,
+                                previousTimeMillis = rec.timestampMillis,
+                                todayStatuses = statuses
+                            )
+                            rejectedQrMessage = null
+                            selectedTab = 0
+                        },
+                        onCallPhone = dialPhone
+                    )
+                }
+                2 -> {
+                    RecordsHistoryView(
+                        todayRecords = todayRecords,
+                        allRecords = records,
+                        registeredPasses = registeredPasses,
+                        activeSession = activeSession,
+                        isAdmin = isAdmin,
+                        initialPendingTab = true,
                         sessionFilter = historySessionFilter,
                         onSessionFilterChange = { historySessionFilter = it },
                         searchQuery = searchQuery,
@@ -1343,6 +1416,7 @@ private fun RecordsHistoryView(
     registeredPasses: List<RegisteredPass>,
     activeSession: CheckInSession,
     isAdmin: Boolean,
+    initialPendingTab: Boolean,
     sessionFilter: CheckInSession?,
     onSessionFilterChange: (CheckInSession?) -> Unit,
     searchQuery: String,
@@ -1351,7 +1425,7 @@ private fun RecordsHistoryView(
     onSelectRecord: (CheckInRecord) -> Unit,
     onCallPhone: (String) -> Unit
 ) {
-    var showPendingTab by remember { mutableStateOf(false) }
+    var showPendingTab by remember(initialPendingTab) { mutableStateOf(initialPendingTab) }
     val pendingSession = sessionFilter ?: activeSession
 
     val filtered = remember(allRecords, sessionFilter, searchQuery) {
