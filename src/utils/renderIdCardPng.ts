@@ -131,18 +131,18 @@ export async function renderIdCardToPngBlob(
   ctx.textBaseline = 'alphabetic';
 
   // Body Area
-  const bodyTop = headerH + 34;
+  const bodyTop = headerH + 26;
   const qrBoxSize = 376;
   const qrBoxX = W - 40 - qrBoxSize;
-  const qrBoxY = bodyTop + 12;
-  const qrBoxH = 442;
+  const qrBoxY = bodyTop + 10;
+  const qrBoxH = 446;
 
-  // Left Column (Details Box containing Name, Age, Leader, Emergency)
+  // Left Column (Details Box containing Name, Age, Leader, Contact No)
   const leftX = 40;
-  const leftW = qrBoxX - leftX - 32;
+  const leftW = qrBoxX - leftX - 30;
 
-  const boxY = bodyTop + 12;
-  const boxH = 442;
+  const boxY = bodyTop + 10;
+  const boxH = 446;
   ctx.fillStyle = '#f8fafc';
   roundRectPath(ctx, leftX, boxY, leftW, boxH, 24);
   ctx.fill();
@@ -151,19 +151,19 @@ export async function renderIdCardToPngBlob(
   ctx.stroke();
 
   const rowPadX = 26;
-  const nameY = boxY + 76;
+  const nameY = boxY + 74;
   const row1Y = boxY + 184;
-  const row2Y = boxY + 292;
-  const row3Y = boxY + 400;
+  const row2Y = boxY + 294;
+  const row3Y = boxY + 404;
 
   // Dividers
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(leftX + rowPadX, boxY + 114);
-  ctx.lineTo(leftX + leftW - rowPadX, boxY + 114);
-  ctx.moveTo(leftX + rowPadX, boxY + 224);
-  ctx.lineTo(leftX + leftW - rowPadX, boxY + 224);
+  ctx.moveTo(leftX + rowPadX, boxY + 112);
+  ctx.lineTo(leftX + leftW - rowPadX, boxY + 112);
+  ctx.moveTo(leftX + rowPadX, boxY + 222);
+  ctx.lineTo(leftX + leftW - rowPadX, boxY + 222);
   ctx.moveTo(leftX + rowPadX, boxY + 332);
   ctx.lineTo(leftX + leftW - rowPadX, boxY + 332);
   ctx.stroke();
@@ -175,36 +175,47 @@ export async function renderIdCardToPngBlob(
 
   // Row 1: Age
   ctx.fillStyle = '#475569';
-  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 25px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('AGE:', leftX + rowPadX, row1Y);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '800 34px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   const ageLabel = pilgrim.age !== undefined ? `${pilgrim.age} yrs` : '—';
   drawTruncatedText(ctx, ageLabel, leftX + leftW - rowPadX, row1Y, leftW - 150, 'right');
 
   // Row 2: Leader
   ctx.fillStyle = '#475569';
-  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 25px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('LEADER:', leftX + rowPadX, row2Y);
 
   ctx.fillStyle = palette.accent;
-  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 30px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   const leaderLabel = pilgrim.leaderName || '—';
   drawTruncatedText(ctx, leaderLabel, leftX + leftW - rowPadX, row2Y, leftW - 180, 'right');
 
-  // Row 3: Emergency
-  ctx.fillStyle = '#be123c';
+  // Row 3: Contact No
+  ctx.fillStyle = '#475569';
   ctx.font = '700 24px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('EMERG:', leftX + rowPadX, row3Y);
+  ctx.fillText('CONTACT NO :', leftX + rowPadX, row3Y);
 
-  ctx.fillStyle = '#9f1239';
-  ctx.font = '800 26px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const emergLabel = DEFAULT_EMERGENCY_PHONES;
-  drawTruncatedText(ctx, emergLabel, leftX + leftW - rowPadX, row3Y, leftW - 140, 'right');
+  ctx.fillStyle = palette.accent;
+  ctx.font = '800 29px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const contactLabel = pilgrim.phoneNumber || '—';
+  drawTruncatedText(ctx, contactLabel, leftX + leftW - rowPadX, row3Y, leftW - 220, 'right');
+
+  // Full-width Emergency Footer above bottom bar
+  const emergY = H - 46;
+  ctx.fillStyle = '#be123c';
+  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('EMERG:', 56, emergY);
+
+  ctx.fillStyle = '#be123c';
+  ctx.font = '800 36px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawTruncatedText(ctx, DEFAULT_EMERGENCY_PHONES, W - 56, emergY, W - 260, 'right');
 
   // Right Column: QR Box
   ctx.fillStyle = '#ffffff';

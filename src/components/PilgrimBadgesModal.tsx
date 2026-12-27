@@ -464,11 +464,11 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Badge Body - Clean Name, Age, Leader, Emergency Contact + QR */}
+                    {/* Badge Body - Name, Age, Leader, Contact No + QR, and Full-Width Emerg Footer */}
                     <div className="px-2.5 py-1.5 flex-1 flex flex-col justify-between gap-1 min-h-0">
-                      <div className="flex items-center justify-between gap-2 min-h-0">
+                      <div className="flex items-stretch justify-between gap-2 min-h-0 flex-1">
                         <div className="flex-1 min-w-0">
-                          <div className="grid grid-cols-1 gap-1 bg-slate-950/60 print:bg-slate-50 p-2 rounded-lg border border-slate-800/80 print:border-slate-200 text-[13px]">
+                          <div className="h-full flex flex-col justify-between bg-slate-950/60 print:bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-800/80 print:border-slate-200 text-[12px]">
                             <div className="pb-1 border-b border-slate-800/60 print:border-slate-200">
                               <h3 className="font-extrabold text-base sm:text-[17px] text-white print:text-black tracking-tight leading-tight truncate">
                                 {pilgrim.fullName}
@@ -476,8 +476,8 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                             </div>
 
                             <div className="flex items-center justify-between gap-2 pt-0.5">
-                              <span className="text-[11px] text-slate-400 print:text-slate-600 uppercase font-semibold">
-                                Age:
+                              <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold">
+                                AGE:
                               </span>
                               <strong className="text-slate-200 print:text-black font-bold">
                                 {pilgrim.age !== undefined ? `${pilgrim.age} yrs` : '—'}
@@ -485,21 +485,20 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                             </div>
 
                             <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[11px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
-                                Leader:
+                              <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                LEADER:
                               </span>
                               <strong className={`${themeStyles.accentText} truncate`}>
-                                {pilgrim.leaderName ? `👑 ${pilgrim.leaderName}` : '—'}
+                                {pilgrim.leaderName ? pilgrim.leaderName : '—'}
                               </strong>
                             </div>
 
-                            <div className="flex items-center justify-between gap-1.5 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[10.5px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-0.5 flex-shrink-0">
-                                <Phone className="w-2.5 h-2.5" />
-                                <span>Emerg:</span>
+                            <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                              <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                CONTACT NO:
                               </span>
-                              <strong className="font-mono text-[11px] text-rose-300 print:text-rose-800 font-bold text-right leading-tight">
-                                {DEFAULT_EMERGENCY_PHONES}
+                              <strong className={`font-mono ${themeStyles.accentText} font-bold truncate`}>
+                                {pilgrim.phoneNumber || '—'}
                               </strong>
                             </div>
                           </div>
@@ -510,15 +509,26 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                           <QRCodeSVG
                             id={`qr-svg-${pilgrim.id}`}
                             value={qrValue}
-                            size={92}
+                            size={86}
                             level="M"
                             bgColor="#ffffff"
                             fgColor="#0f172a"
                           />
-                          <span className="text-[9px] font-mono font-bold text-slate-700 tracking-wider mt-0.5 uppercase leading-none">
+                          <span className="text-[8.5px] font-mono font-bold text-slate-700 tracking-wider mt-0.5 uppercase leading-none">
                             SCAN PASS
                           </span>
                         </div>
+                      </div>
+
+                      {/* Full-Width Emergency Footer */}
+                      <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+                        <span className="text-[11px] text-rose-400 print:text-rose-700 uppercase font-extrabold flex items-center gap-1 flex-shrink-0">
+                          <Phone className="w-3 h-3" />
+                          <span>EMERG:</span>
+                        </span>
+                        <strong className="font-mono text-[12px] text-rose-300 print:text-rose-800 font-extrabold tracking-tight leading-none">
+                          {DEFAULT_EMERGENCY_PHONES}
+                        </strong>
                       </div>
 
                       {/* Screen-only Card Actions */}
