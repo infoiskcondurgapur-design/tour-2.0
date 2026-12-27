@@ -107,16 +107,16 @@ export async function renderIdCardToPngBlob(
 
   // Header Left Text: ISKCON DURGAPUR YATRA + Tour Name
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 30px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 36px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   drawTruncatedText(ctx, 'ISKCON DURGAPUR YATRA', 40, 58, 660, 'left');
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-  ctx.font = '600 24px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  drawTruncatedText(ctx, pilgrim.tourName || 'Yatra', 40, 100, 660, 'left');
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.font = '600 28px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  drawTruncatedText(ctx, pilgrim.tourName || 'Yatra', 40, 102, 660, 'left');
 
   // Header Right Pill: PASS #REG-xxxx
   const passText = `PASS #${pilgrim.registrationNumber}`;
-  ctx.font = '700 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '700 26px ui-monospace, SFMono-Regular, Menlo, monospace';
   const passWidth = Math.min(310, ctx.measureText(passText).width + 38);
   const passX = W - 40 - passWidth;
   const passY = 42;
@@ -170,39 +170,39 @@ export async function renderIdCardToPngBlob(
 
   // Row 0: Devotee Name inside the box
   ctx.fillStyle = '#0f172a';
-  ctx.font = '800 38px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 44px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   drawTruncatedText(ctx, pilgrim.fullName, leftX + rowPadX, nameY, leftW - rowPadX * 2, 'left');
 
   // Row 1: Age
   ctx.fillStyle = '#475569';
-  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('AGE:', leftX + rowPadX, row1Y);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '800 28px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 34px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   const ageLabel = pilgrim.age !== undefined ? `${pilgrim.age} yrs` : '—';
   drawTruncatedText(ctx, ageLabel, leftX + leftW - rowPadX, row1Y, leftW - 150, 'right');
 
   // Row 2: Leader
   ctx.fillStyle = '#475569';
-  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('LEADER:', leftX + rowPadX, row2Y);
 
   ctx.fillStyle = palette.accent;
-  ctx.font = '800 26px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   const leaderLabel = pilgrim.leaderName || '—';
   drawTruncatedText(ctx, leaderLabel, leftX + leftW - rowPadX, row2Y, leftW - 180, 'right');
 
   // Row 3: Emergency
   ctx.fillStyle = '#be123c';
-  ctx.font = '700 20px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = '700 24px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('EMERG:', leftX + rowPadX, row3Y);
 
   ctx.fillStyle = '#9f1239';
-  ctx.font = '800 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '800 26px ui-monospace, SFMono-Regular, Menlo, monospace';
   const emergLabel = DEFAULT_EMERGENCY_PHONES;
   drawTruncatedText(ctx, emergLabel, leftX + leftW - rowPadX, row3Y, leftW - 140, 'right');
 
@@ -240,7 +240,7 @@ export async function renderIdCardToPngBlob(
   }
 
   ctx.fillStyle = '#334155';
-  ctx.font = '800 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '800 26px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'center';
   ctx.fillText('SCAN PASS', qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxH - 28);
 

@@ -450,33 +450,33 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                     {/* Badge Top Header */}
                     <div className={`${themeStyles.headerBg} px-3 py-1.5 flex items-center justify-between`}>
                       <div className="min-w-0">
-                        <div className="font-extrabold text-[11px] uppercase tracking-wider leading-tight">
+                        <div className="font-extrabold text-[13px] uppercase tracking-wider leading-tight">
                           ISKCON DURGAPUR YATRA
                         </div>
-                        <div className="text-[9px] opacity-90 truncate max-w-[180px]">
+                        <div className="text-[11px] opacity-95 truncate max-w-[180px] font-semibold">
                           {pilgrim.tourName}
                         </div>
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/25 uppercase">
+                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-black/25 uppercase">
                           PASS #{pilgrim.registrationNumber}
                         </span>
                       </div>
                     </div>
 
                     {/* Badge Body - Clean Name, Age, Leader, Emergency Contact + QR */}
-                    <div className="px-3 py-2 flex-1 flex flex-col justify-between gap-1 min-h-0">
-                      <div className="flex items-center justify-between gap-2.5 min-h-0">
+                    <div className="px-2.5 py-1.5 flex-1 flex flex-col justify-between gap-1 min-h-0">
+                      <div className="flex items-center justify-between gap-2 min-h-0">
                         <div className="flex-1 min-w-0">
-                          <div className="grid grid-cols-1 gap-1 bg-slate-950/60 print:bg-slate-50 p-2 rounded-lg border border-slate-800/80 print:border-slate-200 text-[11px]">
+                          <div className="grid grid-cols-1 gap-1 bg-slate-950/60 print:bg-slate-50 p-2 rounded-lg border border-slate-800/80 print:border-slate-200 text-[13px]">
                             <div className="pb-1 border-b border-slate-800/60 print:border-slate-200">
-                              <h3 className="font-extrabold text-sm sm:text-[15px] text-white print:text-black tracking-tight leading-tight truncate">
+                              <h3 className="font-extrabold text-base sm:text-[17px] text-white print:text-black tracking-tight leading-tight truncate">
                                 {pilgrim.fullName}
                               </h3>
                             </div>
 
                             <div className="flex items-center justify-between gap-2 pt-0.5">
-                              <span className="text-[9px] text-slate-400 print:text-slate-600 uppercase font-semibold">
+                              <span className="text-[11px] text-slate-400 print:text-slate-600 uppercase font-semibold">
                                 Age:
                               </span>
                               <strong className="text-slate-200 print:text-black font-bold">
@@ -485,7 +485,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                             </div>
 
                             <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[9px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                              <span className="text-[11px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
                                 Leader:
                               </span>
                               <strong className={`${themeStyles.accentText} truncate`}>
@@ -494,11 +494,11 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                             </div>
 
                             <div className="flex items-center justify-between gap-1.5 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[8.5px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-0.5 flex-shrink-0">
+                              <span className="text-[10.5px] text-rose-400 print:text-rose-700 uppercase font-bold flex items-center gap-0.5 flex-shrink-0">
                                 <Phone className="w-2.5 h-2.5" />
                                 <span>Emerg:</span>
                               </span>
-                              <strong className="font-mono text-[9.5px] text-rose-300 print:text-rose-800 font-bold text-right leading-tight">
+                              <strong className="font-mono text-[11px] text-rose-300 print:text-rose-800 font-bold text-right leading-tight">
                                 {DEFAULT_EMERGENCY_PHONES}
                               </strong>
                             </div>
@@ -506,16 +506,16 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                         </div>
 
                         {/* Real Scannable QR Code */}
-                        <div className="flex flex-col items-center justify-center bg-white p-1.5 rounded-lg border border-slate-300 flex-shrink-0 shadow-xs">
+                        <div className="flex flex-col items-center justify-center bg-white p-1 rounded-lg border border-slate-300 flex-shrink-0 shadow-xs">
                           <QRCodeSVG
                             id={`qr-svg-${pilgrim.id}`}
                             value={qrValue}
-                            size={96}
+                            size={92}
                             level="M"
                             bgColor="#ffffff"
                             fgColor="#0f172a"
                           />
-                          <span className="text-[7px] font-mono font-bold text-slate-700 tracking-wider mt-0.5 uppercase leading-none">
+                          <span className="text-[9px] font-mono font-bold text-slate-700 tracking-wider mt-0.5 uppercase leading-none">
                             SCAN PASS
                           </span>
                         </div>
