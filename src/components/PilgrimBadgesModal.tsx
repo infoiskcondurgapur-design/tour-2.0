@@ -509,7 +509,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                           <QRCodeSVG
                             id={`qr-svg-${pilgrim.id}`}
                             value={qrValue}
-                            size={86}
+                            size={82}
                             level="M"
                             bgColor="#ffffff"
                             fgColor="#0f172a"
@@ -522,11 +522,11 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
 
                       {/* Full-Width Emergency Footer */}
                       <div className="flex items-center justify-center gap-2 px-1 pt-0.5">
-                        <span className="text-[11px] text-rose-400 print:text-rose-700 uppercase font-extrabold flex items-center gap-1 flex-shrink-0">
-                          <Phone className="w-3 h-3" />
+                        <span className="text-[13px] text-rose-400 print:text-rose-700 uppercase font-extrabold flex items-center gap-1 flex-shrink-0">
+                          <Phone className="w-3.5 h-3.5" />
                           <span>EMERG:</span>
                         </span>
-                        <strong className="font-mono text-[12px] text-rose-300 print:text-rose-800 font-extrabold tracking-tight leading-none">
+                        <strong className="font-mono text-[14px] text-rose-300 print:text-rose-800 font-extrabold tracking-tight leading-none">
                           {DEFAULT_EMERGENCY_PHONES}
                         </strong>
                       </div>

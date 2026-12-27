@@ -207,10 +207,10 @@ export async function renderIdCardToPngBlob(
   drawTruncatedText(ctx, contactLabel, leftX + leftW - rowPadX, row3Y, leftW - 220, 'right');
 
   // Full-width Centered Emergency Footer above bottom bar
-  const emergY = H - 46;
+  const emergY = H - 44;
   ctx.fillStyle = '#be123c';
-  ctx.font = '800 34px ui-monospace, SFMono-Regular, Menlo, monospace';
-  drawTruncatedText(ctx, `EMERG: ${DEFAULT_EMERGENCY_PHONES}`, W / 2, emergY, W - 80, 'center');
+  ctx.font = '800 42px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawTruncatedText(ctx, `EMERG: ${DEFAULT_EMERGENCY_PHONES}`, W / 2, emergY, W - 48, 'center');
 
   // Right Column: QR Box
   ctx.fillStyle = '#ffffff';
