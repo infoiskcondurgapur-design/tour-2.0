@@ -1,0 +1,41 @@
+com.iskcondurgapur.yatrapilgrim.app-lifecycle-livedata-core-2.10.0-0 C:\Users\USER\.gradle\caches\9.1.0\transforms\19423404f295b93eb969e91a5146fd58\workspace\transformed\lifecycle-livedata-core-2.10.0\res
+com.iskcondurgapur.yatrapilgrim.app-material-icons-core-release-1 C:\Users\USER\.gradle\caches\9.1.0\transforms\1df369cb83538566efcfc2ea9109b3bb\workspace\transformed\material-icons-core-release\res
+com.iskcondurgapur.yatrapilgrim.app-navigationevent-2 C:\Users\USER\.gradle\caches\9.1.0\transforms\27918776be85e07a834fe514e667020d\workspace\transformed\navigationevent\res
+com.iskcondurgapur.yatrapilgrim.app-material3-3 C:\Users\USER\.gradle\caches\9.1.0\transforms\378a348502562d2f9d7078b5f50b3d55\workspace\transformed\material3\res
+com.iskcondurgapur.yatrapilgrim.app-material-icons-extended-release-4 C:\Users\USER\.gradle\caches\9.1.0\transforms\4b94ff4e65504c1183053e989132b71b\workspace\transformed\material-icons-extended-release\res
+com.iskcondurgapur.yatrapilgrim.app-lifecycle-process-2.10.0-5 C:\Users\USER\.gradle\caches\9.1.0\transforms\4cca0f252036b9d66f4c3febc2d96498\workspace\transformed\lifecycle-process-2.10.0\res
+com.iskcondurgapur.yatrapilgrim.app-transition-1.6.0-6 C:\Users\USER\.gradle\caches\9.1.0\transforms\5007102b196b63925b66405cef122576\workspace\transformed\transition-1.6.0\res
+com.iskcondurgapur.yatrapilgrim.app-foundation-7 C:\Users\USER\.gradle\caches\9.1.0\transforms\5726cf56e6263d373533f842df4db732\workspace\transformed\foundation\res
+com.iskcondurgapur.yatrapilgrim.app-ui-text-8 C:\Users\USER\.gradle\caches\9.1.0\transforms\5a9b89a03613bb35f194748fcceac540\workspace\transformed\ui-text\res
+com.iskcondurgapur.yatrapilgrim.app-customview-poolingcontainer-1.0.0-9 C:\Users\USER\.gradle\caches\9.1.0\transforms\5b77f7306e75794fec234abe80f81c37\workspace\transformed\customview-poolingcontainer-1.0.0\res
+com.iskcondurgapur.yatrapilgrim.app-lifecycle-runtime-10 C:\Users\USER\.gradle\caches\9.1.0\transforms\6022195e8d088ae2b3fe936055b9e3ab\workspace\transformed\lifecycle-runtime\res
+com.iskcondurgapur.yatrapilgrim.app-emoji2-1.4.0-11 C:\Users\USER\.gradle\caches\9.1.0\transforms\60856d33258db5f5d602afe9609ab8f4\workspace\transformed\emoji2-1.4.0\res
+com.iskcondurgapur.yatrapilgrim.app-graphics-path-1.0.1-12 C:\Users\USER\.gradle\caches\9.1.0\transforms\667933e109a6dd4e7edcaff702655e74\workspace\transformed\graphics-path-1.0.1\res
+com.iskcondurgapur.yatrapilgrim.app-tracing-1.2.0-13 C:\Users\USER\.gradle\caches\9.1.0\transforms\778e3bf88b76362774f4a4953141a0a2\workspace\transformed\tracing-1.2.0\res
+com.iskcondurgapur.yatrapilgrim.app-startup-runtime-1.1.1-14 C:\Users\USER\.gradle\caches\9.1.0\transforms\7dd49a0ef808c6851eb3c937c41dddb0\workspace\transformed\startup-runtime-1.1.1\res
+com.iskcondurgapur.yatrapilgrim.app-activity-ktx-1.13.0-15 C:\Users\USER\.gradle\caches\9.1.0\transforms\8450d456460bd7c191526f3fb81c9ca9\workspace\transformed\activity-ktx-1.13.0\res
+com.iskcondurgapur.yatrapilgrim.app-annotation-experimental-1.4.1-16 C:\Users\USER\.gradle\caches\9.1.0\transforms\8894c7554fbde29f7dd2a9da99691d2b\workspace\transformed\annotation-experimental-1.4.1\res
+com.iskcondurgapur.yatrapilgrim.app-savedstate-ktx-1.4.0-17 C:\Users\USER\.gradle\caches\9.1.0\transforms\91e52838c0b37db1ab021f8a4f1518c0\workspace\transformed\savedstate-ktx-1.4.0\res
+com.iskcondurgapur.yatrapilgrim.app-core-runtime-2.2.0-18 C:\Users\USER\.gradle\caches\9.1.0\transforms\9e0ed765eb7d85364dab2e951aa951c3\workspace\transformed\core-runtime-2.2.0\res
+com.iskcondurgapur.yatrapilgrim.app-lifecycle-viewmodel-ktx-2.10.0-19 C:\Users\USER\.gradle\caches\9.1.0\transforms\a18b24a4b24a6e0919d4092015775184\workspace\transformed\lifecycle-viewmodel-ktx-2.10.0\res
+com.iskcondurgapur.yatrapilgrim.app-lifecycle-livedata-core-ktx-2.10.0-20 C:\Users\USER\.gradle\caches\9.1.0\transforms\a2c731cb196513e26670c5bcbea1faef\workspace\transformed\lifecycle-livedata-core-ktx-2.10.0\res
+com.iskcondurgapur.yatrapilgrim.app-savedstate-21 C:\Users\USER\.gradle\caches\9.1.0\transforms\a9ba1b100240b55972197e4afa18f794\workspace\transformed\savedstate\res
+com.iskcondurgapur.yatrapilgrim.app-lifecycle-viewmodel-22 C:\Users\USER\.gradle\caches\9.1.0\transforms\ad2d1d76779a520e464d1aaf3eaf1726\workspace\transformed\lifecycle-viewmodel\res
+com.iskcondurgapur.yatrapilgrim.app-profileinstaller-1.4.0-23 C:\Users\USER\.gradle\caches\9.1.0\transforms\be5513a24d415b8c6bca741be815d8a1\workspace\transformed\profileinstaller-1.4.0\res
+com.iskcondurgapur.yatrapilgrim.app-activity-compose-1.13.0-24 C:\Users\USER\.gradle\caches\9.1.0\transforms\d719967a1111b62722667455de29a4ec\workspace\transformed\activity-compose-1.13.0\res
+com.iskcondurgapur.yatrapilgrim.app-activity-1.13.0-25 C:\Users\USER\.gradle\caches\9.1.0\transforms\df1d2287f2784ae9430f08c44180d32a\workspace\transformed\activity-1.13.0\res
+com.iskcondurgapur.yatrapilgrim.app-lifecycle-livedata-2.10.0-26 C:\Users\USER\.gradle\caches\9.1.0\transforms\df5b813c7fe00844858aadfb238f5345\workspace\transformed\lifecycle-livedata-2.10.0\res
+com.iskcondurgapur.yatrapilgrim.app-runtime-saveable-27 C:\Users\USER\.gradle\caches\9.1.0\transforms\e1e1fdb14d3ce7523eb1cdcef5c3bea4\workspace\transformed\runtime-saveable\res
+com.iskcondurgapur.yatrapilgrim.app-ui-28 C:\Users\USER\.gradle\caches\9.1.0\transforms\eb6474add190061bf9dfa3ab48c795c2\workspace\transformed\ui\res
+com.iskcondurgapur.yatrapilgrim.app-core-ktx-1.18.0-29 C:\Users\USER\.gradle\caches\9.1.0\transforms\ef5535c6ce64116e223b1937ee9d7402\workspace\transformed\core-ktx-1.18.0\res
+com.iskcondurgapur.yatrapilgrim.app-core-viewtree-1.0.0-30 C:\Users\USER\.gradle\caches\9.1.0\transforms\f665ecd3100d57a0f20067b4e799bffd\workspace\transformed\core-viewtree-1.0.0\res
+com.iskcondurgapur.yatrapilgrim.app-ui-graphics-31 C:\Users\USER\.gradle\caches\9.1.0\transforms\f78602af0832f55cfb4643892812d6a5\workspace\transformed\ui-graphics\res
+com.iskcondurgapur.yatrapilgrim.app-window-1.5.0-32 C:\Users\USER\.gradle\caches\9.1.0\transforms\fc59bec696e5daf84cbe4db489924af3\workspace\transformed\window-1.5.0\res
+com.iskcondurgapur.yatrapilgrim.app-core-1.18.0-33 C:\Users\USER\.gradle\caches\9.1.0\transforms\fe3c94b8f89996968971c359bd7d7540\workspace\transformed\core-1.18.0\res
+com.iskcondurgapur.yatrapilgrim.app-pngs-34 E:\Tour 2.0\yatra-pilgrim-app\app\build\generated\res\pngs\release
+com.iskcondurgapur.yatrapilgrim.app-updated_navigation_xml-35 E:\Tour 2.0\yatra-pilgrim-app\app\build\generated\updated_navigation_xml\release
+com.iskcondurgapur.yatrapilgrim.app-packageReleaseResources-36 E:\Tour 2.0\yatra-pilgrim-app\app\build\intermediates\incremental\release\packageReleaseResources\merged.dir
+com.iskcondurgapur.yatrapilgrim.app-packageReleaseResources-37 E:\Tour 2.0\yatra-pilgrim-app\app\build\intermediates\incremental\release\packageReleaseResources\stripped.dir
+com.iskcondurgapur.yatrapilgrim.app-release-38 E:\Tour 2.0\yatra-pilgrim-app\app\build\intermediates\merged_res\release\mergeReleaseResources
+com.iskcondurgapur.yatrapilgrim.app-main-39 E:\Tour 2.0\yatra-pilgrim-app\app\src\main\res
+com.iskcondurgapur.yatrapilgrim.app-release-40 E:\Tour 2.0\yatra-pilgrim-app\app\src\release\res

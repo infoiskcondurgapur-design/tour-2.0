@@ -1,0 +1,263 @@
+package com.iskcondurgapur.yatrapilgrim.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class PilgrimPass(
+    val id: String,
+    val registrationNumber: String,
+    val fullName: String,
+    val tourName: String,
+    val phoneNumber: String,
+    val whatsappNumber: String,
+    val gender: String,
+    val age: Int?,
+    val leaderName: String,
+    val vehicleName: String,
+    val seatNumber: String,
+    val seatType: String,
+    val pnrNumber: String,
+    val boardingStation: String,
+    val roomNumber: String,
+    val agreedFee: Double,
+    val paidAmount: Double,
+    val dueAmount: Double,
+    val status: String,
+    val photoUrl: String,
+    val notes: String
+)
+
+data class TourDetails(
+    val id: String,
+    val name: String,
+    val destination: String,
+    val startDate: String,
+    val endDate: String,
+    val trainNumber: String,
+    val trainName: String,
+    val boardingStation: String,
+    val notes: String
+)
+
+sealed interface PilgrimLookupResult {
+    data class Success(val passes: List<PilgrimPass>, val tours: List<TourDetails>, val fromCache: Boolean = false) : PilgrimLookupResult
+    data class NotFound(val message: String) : PilgrimLookupResult
+    data class Error(val message: String) : PilgrimLookupResult
+}
+
+class PilgrimRepository(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getSavedMobile(): String? = prefs.getString(KEY_MOBILE, null)
+
+    fun loadCachedPasses(): List<PilgrimPass> {
+        val raw = prefs.getString(KEY_CACHED_PASSES, null) ?: return emptyList()
+        return parsePassesJson(raw)
+    }
+
+    fun loadCachedTours(): List<TourDetails> {
+        val raw = prefs.getString(KEY_CACHED_TOURS, null) ?: return emptyList()
+        return parseToursJson(raw)
+    }
+
+    fun logout() {
+        prefs.edit().clear().apply()
+    }
+
+    suspend fun lookupByMobile(mobileInput: String): PilgrimLookupResult = withContext(Dispatchers.IO) {
+        val digits = mobileInput.filter { it.isDigit() }
+        if (digits.length < 10) {
+            return@withContext PilgrimLookupResult.Error("দয়া করে সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।")
+        }
+        val last10 = digits.takeLast(10)
+
+        return@withContext try {
+            val encoded = URLEncoder.encode("*$last10*", "UTF-8")
+            val regJson = httpGet(
+                "$SUPABASE_URL/rest/v1/tour_registrations?select=*&or=(phone_number.ilike.$encoded,whatsapp_number.ilike.$encoded)&order=created_at.desc"
+            )
+            val passes = parsePassesJson(regJson).filter { pass ->
+                val pDigits = pass.phoneNumber.filter { it.isDigit() }.takeLast(10)
+                val wDigits = pass.whatsappNumber.filter { it.isDigit() }.takeLast(10)
+                pDigits == last10 || wDigits == last10
+            }
+
+            if (passes.isEmpty()) {
+                return@withContext PilgrimLookupResult.NotFound(
+                    "এই মোবাইল নম্বরে ($last10) কোনো রেজিস্ট্রেশন পাওয়া যায়নি।"
+                )
+            }
+
+            val tourJson = httpGet("$SUPABASE_URL/rest/v1/tour_tours?select=*&order=created_at.desc")
+            val tours = parseToursJson(tourJson)
+
+            prefs.edit()
+                .putString(KEY_MOBILE, last10)
+                .putString(KEY_CACHED_PASSES, regJson)
+                .putString(KEY_CACHED_TOURS, tourJson)
+                .apply()
+
+            PilgrimLookupResult.Success(passes = passes, tours = tours, fromCache = false)
+        } catch (e: Exception) {
+            val cached = loadCachedPasses()
+            if (cached.isNotEmpty() && getSavedMobile() == last10) {
+                PilgrimLookupResult.Success(passes = cached, tours = loadCachedTours(), fromCache = true)
+            } else {
+                PilgrimLookupResult.Error(e.localizedMessage ?: "ইন্টারনেট সংযোগ পরীক্ষা করুন।")
+            }
+        }
+    }
+
+    private fun parsePassesJson(raw: String): List<PilgrimPass> {
+        return try {
+            val arr = JSONArray(raw)
+            val list = ArrayList<PilgrimPass>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val notesStr = obj.optString("notes").takeUnless { it == "null" } ?: ""
+                val extractTag = { tag: String ->
+                    Regex("\\[$tag:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
+                        .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                }
+                val cleanNotes = notesStr
+                    .replace(Regex("\\[[^\\]]+:\\s*[^\\]]+\\]"), "")
+                    .replace(Regex("Seat Type:\\s*[^|,\\n\\]]+", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("Leader(?:'s)?(?:\\s*Name)?:\\s*[^|,\\n\\]]+", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("^[\\s|]+|[\\s|]+$"), "")
+                    .trim()
+
+                val leader = obj.optString("leader_name").takeUnless { it == "null" }.orEmpty()
+                    .ifEmpty { extractTag("Leader") }
+                val seatType = obj.optString("seat_type").takeUnless { it == "null" }.orEmpty()
+                    .ifEmpty { extractTag("SeatType") }
+                val pnr = obj.optString("pnr_number").takeUnless { it == "null" }.orEmpty()
+                    .ifEmpty { extractTag("PNR") }
+                val boarding = obj.optString("boarding_station").takeUnless { it == "null" }.orEmpty()
+                    .ifEmpty { extractTag("Station") }
+                val room = obj.optString("room_number").takeUnless { it == "null" }.orEmpty()
+                    .ifEmpty { extractTag("Room") }
+                val photo = obj.optString("photo_url").takeUnless { it == "null" }.orEmpty()
+                    .ifEmpty { extractTag("Photo") }
+
+                list.add(
+                    PilgrimPass(
+                        id = obj.optString("id"),
+                        registrationNumber = obj.optString("registration_number"),
+                        fullName = obj.optString("full_name"),
+                        tourName = obj.optString("tour_name"),
+                        phoneNumber = obj.optString("phone_number"),
+                        whatsappNumber = obj.optString("whatsapp_number").takeUnless { it == "null" } ?: "",
+                        gender = obj.optString("gender").takeUnless { it == "null" } ?: "",
+                        age = if (obj.isNull("age")) null else obj.optInt("age"),
+                        leaderName = leader,
+                        vehicleName = obj.optString("vehicle_name").takeUnless { it == "null" } ?: "",
+                        seatNumber = obj.optString("seat_number").takeUnless { it == "null" } ?: "",
+                        seatType = seatType,
+                        pnrNumber = pnr,
+                        boardingStation = boarding,
+                        roomNumber = room,
+                        agreedFee = obj.optDouble("agreed_fee", 0.0),
+                        paidAmount = obj.optDouble("paid_amount", 0.0),
+                        dueAmount = obj.optDouble("due_amount", 0.0),
+                        status = obj.optString("status", "unpaid"),
+                        photoUrl = photo,
+                        notes = cleanNotes
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun parseToursJson(raw: String): List<TourDetails> {
+        return try {
+            val arr = JSONArray(raw)
+            val list = ArrayList<TourDetails>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val notesStr = obj.optString("notes").takeUnless { it == "null" } ?: ""
+                val extractTag = { tag: String ->
+                    Regex("\\[$tag:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
+                        .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                }
+                val cleanNotes = notesStr.replace(Regex("\\[[^\\]]+:\\s*[^\\]]+\\]"), "").trim()
+                list.add(
+                    TourDetails(
+                        id = obj.optString("id"),
+                        name = obj.optString("name"),
+                        destination = obj.optString("destination").takeUnless { it == "null" } ?: "",
+                        startDate = obj.optString("start_date").takeUnless { it == "null" } ?: "",
+                        endDate = obj.optString("end_date").takeUnless { it == "null" } ?: "",
+                        trainNumber = extractTag("TrainNo"),
+                        trainName = extractTag("TrainName"),
+                        boardingStation = extractTag("Boarding"),
+                        notes = cleanNotes
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun httpGet(urlStr: String): String {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 10000
+            setRequestProperty("apikey", SUPABASE_ANON_KEY)
+            setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+            setRequestProperty("Accept", "application/json")
+        }
+        return try {
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = BufferedReader(InputStreamReader(stream)).use { it.readText() }
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            body
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    companion object {
+        private const val SUPABASE_URL = "https://mjwmheedvdabxhsihixc.supabase.co"
+        private const val SUPABASE_ANON_KEY =
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qd21oZWVkdmRhYnhoc2loaXhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzNDUxNjEsImV4cCI6MjEwODkyMTE2MX0.BbCnFJy2aIVOFo9i7Yb_KW8_9H4OY5BJgq8KZ4qaeRg"
+
+        private const val PREFS_NAME = "pilgrim_user_prefs"
+        private const val KEY_MOBILE = "saved_mobile"
+        private const val KEY_CACHED_PASSES = "cached_passes"
+        private const val KEY_CACHED_TOURS = "cached_tours"
+
+        val HELPLINE_NUMBERS = listOf(
+            "Yatra Helpline 1" to "+919563786224",
+            "Yatra Helpline 2" to "+919434551909"
+        )
+
+        fun decodePhotoBitmap(photoUrl: String): Bitmap? {
+            val trimmed = photoUrl.trim()
+            if (trimmed.isEmpty()) return null
+            return try {
+                val b64 = if (trimmed.contains(",")) trimmed.substringAfter(",") else trimmed
+                val bytes = Base64.decode(b64, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+}

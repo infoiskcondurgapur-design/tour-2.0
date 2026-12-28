@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.iskcondurgapur.yatrapilgrim.app-mergeReleaseResources-35:/values-v30/values-v30.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\USER\\.gradle\\caches\\9.1.0\\transforms\\378a348502562d2f9d7078b5f50b3d55\\workspace\\transformed\\material3\\res\\values-v30\\values-v30.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "72",
+                        "endOffsets": "123"
+                    }
+                }
+            ]
+        }
+    ]
+}
