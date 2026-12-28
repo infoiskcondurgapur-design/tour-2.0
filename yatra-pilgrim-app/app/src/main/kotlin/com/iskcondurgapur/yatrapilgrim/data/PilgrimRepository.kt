@@ -22,6 +22,7 @@ data class PilgrimPass(
     val whatsappNumber: String,
     val gender: String,
     val age: Int?,
+    val dateOfBirth: String,
     val leaderName: String,
     val vehicleName: String,
     val seatNumber: String,
@@ -60,6 +61,8 @@ class PilgrimRepository(context: Context) {
 
     fun getSavedMobile(): String? = prefs.getString(KEY_MOBILE, null)
 
+    fun getSavedBirthYear(): String? = prefs.getString(KEY_BIRTH_YEAR, null)
+
     fun loadCachedPasses(): List<PilgrimPass> {
         val raw = prefs.getString(KEY_CACHED_PASSES, null) ?: return emptyList()
         return parsePassesJson(raw)
@@ -74,10 +77,18 @@ class PilgrimRepository(context: Context) {
         prefs.edit().clear().apply()
     }
 
-    suspend fun lookupByMobile(mobileInput: String): PilgrimLookupResult = withContext(Dispatchers.IO) {
+    suspend fun lookupByMobileAndBirthYear(
+        mobileInput: String,
+        birthYearInput: String
+    ): PilgrimLookupResult = withContext(Dispatchers.IO) {
         val digits = mobileInput.filter { it.isDigit() }
         if (digits.length < 10) {
             return@withContext PilgrimLookupResult.Error("দয়া করে সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।")
+        }
+        val yearDigits = birthYearInput.filter { it.isDigit() }
+        val birthYear = yearDigits.toIntOrNull()
+        if (yearDigits.length != 4 || birthYear == null || birthYear < 1900 || birthYear > 2026) {
+            return@withContext PilgrimLookupResult.Error("দয়া করে ৪ সংখ্যার সঠিক জন্ম সাল দিন (যেমন: 1985)।")
         }
         val last10 = digits.takeLast(10)
 
@@ -86,15 +97,22 @@ class PilgrimRepository(context: Context) {
             val regJson = httpGet(
                 "$SUPABASE_URL/rest/v1/tour_registrations?select=*&or=(phone_number.ilike.$encoded,whatsapp_number.ilike.$encoded)&order=created_at.desc"
             )
-            val passes = parsePassesJson(regJson).filter { pass ->
+            val mobileMatches = parsePassesJson(regJson).filter { pass ->
                 val pDigits = pass.phoneNumber.filter { it.isDigit() }.takeLast(10)
                 val wDigits = pass.whatsappNumber.filter { it.isDigit() }.takeLast(10)
                 pDigits == last10 || wDigits == last10
             }
 
-            if (passes.isEmpty()) {
+            if (mobileMatches.isEmpty()) {
                 return@withContext PilgrimLookupResult.NotFound(
                     "এই মোবাইল নম্বরে ($last10) কোনো রেজিস্ট্রেশন পাওয়া যায়নি।"
+                )
+            }
+
+            val passes = mobileMatches.filter { matchesBirthYear(it, birthYear) }
+            if (passes.isEmpty()) {
+                return@withContext PilgrimLookupResult.NotFound(
+                    "মোবাইল নম্বর বা জন্ম সাল ($birthYear) সঠিক নয়। দয়া করে আবার চেষ্টা করুন।"
                 )
             }
 
@@ -103,19 +121,34 @@ class PilgrimRepository(context: Context) {
 
             prefs.edit()
                 .putString(KEY_MOBILE, last10)
+                .putString(KEY_BIRTH_YEAR, yearDigits)
                 .putString(KEY_CACHED_PASSES, regJson)
                 .putString(KEY_CACHED_TOURS, tourJson)
                 .apply()
 
             PilgrimLookupResult.Success(passes = passes, tours = tours, fromCache = false)
         } catch (e: Exception) {
-            val cached = loadCachedPasses()
-            if (cached.isNotEmpty() && getSavedMobile() == last10) {
+            val cached = loadCachedPasses().filter { matchesBirthYear(it, birthYear) }
+            if (cached.isNotEmpty() && getSavedMobile() == last10 && getSavedBirthYear() == yearDigits) {
                 PilgrimLookupResult.Success(passes = cached, tours = loadCachedTours(), fromCache = true)
             } else {
                 PilgrimLookupResult.Error(e.localizedMessage ?: "ইন্টারনেট সংযোগ পরীক্ষা করুন।")
             }
         }
+    }
+
+    private fun matchesBirthYear(pass: PilgrimPass, inputYear: Int): Boolean {
+        val dobYearMatch = Regex("(19|20)\\d{2}").find(pass.dateOfBirth)?.value?.toIntOrNull()
+        if (dobYearMatch != null) {
+            return dobYearMatch == inputYear
+        }
+        val age = pass.age
+        if (age != null && age in 0..125) {
+            val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+            val approxYear = currentYear - age
+            return kotlin.math.abs(approxYear - inputYear) <= 1
+        }
+        return false
     }
 
     private fun parsePassesJson(raw: String): List<PilgrimPass> {
@@ -159,6 +192,7 @@ class PilgrimRepository(context: Context) {
                         whatsappNumber = obj.optString("whatsapp_number").takeUnless { it == "null" } ?: "",
                         gender = obj.optString("gender").takeUnless { it == "null" } ?: "",
                         age = if (obj.isNull("age")) null else obj.optInt("age"),
+                        dateOfBirth = obj.optString("date_of_birth").takeUnless { it == "null" } ?: "",
                         leaderName = leader,
                         vehicleName = obj.optString("vehicle_name").takeUnless { it == "null" } ?: "",
                         seatNumber = obj.optString("seat_number").takeUnless { it == "null" } ?: "",
@@ -240,6 +274,7 @@ class PilgrimRepository(context: Context) {
 
         private const val PREFS_NAME = "pilgrim_user_prefs"
         private const val KEY_MOBILE = "saved_mobile"
+        private const val KEY_BIRTH_YEAR = "saved_birth_year"
         private const val KEY_CACHED_PASSES = "cached_passes"
         private const val KEY_CACHED_TOURS = "cached_tours"
 

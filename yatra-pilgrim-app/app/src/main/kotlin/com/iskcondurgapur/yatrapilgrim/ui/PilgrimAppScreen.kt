@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
 import androidx.compose.material.icons.rounded.Bed
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
@@ -105,12 +106,14 @@ fun PilgrimAppScreen() {
     val scope = rememberCoroutineScope()
 
     var savedMobile by remember { mutableStateOf(repo.getSavedMobile()) }
+    var savedBirthYear by remember { mutableStateOf(repo.getSavedBirthYear()) }
     var passes by remember { mutableStateOf(repo.loadCachedPasses()) }
     var tours by remember { mutableStateOf(repo.loadCachedTours()) }
     var selectedPassIndex by remember { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     var mobileInput by remember { mutableStateOf(savedMobile ?: "") }
+    var birthYearInput by remember { mutableStateOf(savedBirthYear ?: "") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -121,15 +124,16 @@ fun PilgrimAppScreen() {
         }
     }
 
-    val performLookup: (String) -> Unit = { mobile ->
+    val performLookup: (String, String) -> Unit = { mobile, birthYear ->
         isLoading = true
         errorMessage = null
         scope.launch {
-            when (val res = repo.lookupByMobile(mobile)) {
+            when (val res = repo.lookupByMobileAndBirthYear(mobile, birthYear)) {
                 is PilgrimLookupResult.Success -> {
                     passes = res.passes
                     tours = res.tours
                     savedMobile = repo.getSavedMobile()
+                    savedBirthYear = repo.getSavedBirthYear()
                     selectedPassIndex = 0
                 }
                 is PilgrimLookupResult.NotFound -> {
@@ -143,10 +147,10 @@ fun PilgrimAppScreen() {
         }
     }
 
-    LaunchedEffect(savedMobile) {
-        if (savedMobile != null && !isRefreshing) {
+    LaunchedEffect(savedMobile, savedBirthYear) {
+        if (savedMobile != null && savedBirthYear != null && !isRefreshing) {
             isRefreshing = true
-            when (val res = repo.lookupByMobile(savedMobile!!)) {
+            when (val res = repo.lookupByMobileAndBirthYear(savedMobile!!, savedBirthYear!!)) {
                 is PilgrimLookupResult.Success -> {
                     passes = res.passes
                     tours = res.tours
@@ -157,16 +161,21 @@ fun PilgrimAppScreen() {
         }
     }
 
-    if (savedMobile == null || passes.isEmpty()) {
+    if (savedMobile == null || savedBirthYear == null || passes.isEmpty()) {
         PilgrimLoginScreen(
             mobileInput = mobileInput,
             onMobileChange = {
                 mobileInput = it.filter { ch -> ch.isDigit() || ch == '+' }.take(13)
                 errorMessage = null
             },
+            birthYearInput = birthYearInput,
+            onBirthYearChange = {
+                birthYearInput = it.filter { ch -> ch.isDigit() }.take(4)
+                errorMessage = null
+            },
             isLoading = isLoading,
             errorMessage = errorMessage,
-            onSubmit = { performLookup(mobileInput) }
+            onSubmit = { performLookup(mobileInput, birthYearInput) }
         )
         return
     }
@@ -196,10 +205,10 @@ fun PilgrimAppScreen() {
                     IconButton(
                         enabled = !isRefreshing,
                         onClick = {
-                            if (savedMobile != null) {
+                            if (savedMobile != null && savedBirthYear != null) {
                                 isRefreshing = true
                                 scope.launch {
-                                    when (val res = repo.lookupByMobile(savedMobile!!)) {
+                                    when (val res = repo.lookupByMobileAndBirthYear(savedMobile!!, savedBirthYear!!)) {
                                         is PilgrimLookupResult.Success -> {
                                             passes = res.passes
                                             tours = res.tours
@@ -224,8 +233,10 @@ fun PilgrimAppScreen() {
                     IconButton(onClick = {
                         repo.logout()
                         savedMobile = null
+                        savedBirthYear = null
                         passes = emptyList()
                         mobileInput = ""
+                        birthYearInput = ""
                         errorMessage = null
                     }) {
                         Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "Logout", tint = WhitePure)
@@ -525,6 +536,8 @@ fun PilgrimAppScreen() {
 private fun PilgrimLoginScreen(
     mobileInput: String,
     onMobileChange: (String) -> Unit,
+    birthYearInput: String,
+    onBirthYearChange: (String) -> Unit,
     isLoading: Boolean,
     errorMessage: String?,
     onSubmit: () -> Unit
@@ -571,7 +584,7 @@ private fun PilgrimLoginScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
-                        text = "আপনার রেজিস্টার্ড মোবাইল নম্বর দিন — শুধুমাত্র আপনার রুম নম্বর, সিট নম্বর ও পেমেন্টের তথ্য দেখতে পারবেন।",
+                        text = "আপনার রেজিস্টার্ড মোবাইল নম্বর এবং জন্ম সাল (যেমন: 1985) দিয়ে লগইন করুন — শুধুমাত্র আপনার তথ্যই দেখতে পারবেন।",
                         fontSize = 13.sp,
                         color = SlateMuted,
                         textAlign = TextAlign.Center
@@ -601,7 +614,23 @@ private fun PilgrimLoginScreen(
                         label = { Text("10-Digit Mobile Number") },
                         leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null, tint = OrangePrimary) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = OrangePrimary,
+                            unfocusedBorderColor = SlateLightBorder,
+                            focusedLabelColor = OrangePrimary
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = birthYearInput,
+                        onValueChange = onBirthYearChange,
+                        label = { Text("Birth Year (জন্ম সাল, e.g. 1985)") },
+                        leadingIcon = { Icon(Icons.Rounded.Cake, contentDescription = null, tint = OrangePrimary) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { onSubmit() }),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = OrangePrimary,
