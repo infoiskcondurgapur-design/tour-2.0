@@ -28,7 +28,8 @@ import {
   Globe,
   MapPin,
   Layers,
-  ArrowRight
+  ArrowRight,
+  LogOut
 } from 'lucide-react';
 import { FinancialTransaction, TransactionType, PassengerRegistration, Tour, TourStatus, RefundStatus, normalizeEmergencyPhones } from './types';
 import { Sidebar } from './components/Sidebar';
@@ -37,6 +38,11 @@ import { PassengersRosterView } from './components/PassengersRosterView';
 import { ToursView } from './components/ToursView';
 import { SeatAllocationView } from './components/SeatAllocationView';
 import { RoomAllocationView } from './components/RoomAllocationView';
+import {
+  AdminLoginView,
+  ADMIN_AUTH_STORAGE_KEY,
+  ADMIN_LOGIN_EMAIL,
+} from './components/AdminLoginView';
 import { ExpensesView } from './components/ExpensesView';
 import { PublicRegistrationView } from './components/PublicRegistrationView';
 import { PilgrimBadgesModal } from './components/PilgrimBadgesModal';
@@ -93,6 +99,10 @@ export function App() {
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem(ADMIN_AUTH_STORAGE_KEY) === ADMIN_LOGIN_EMAIL;
+  });
 
   // Load tours from localStorage with zero dummy fallback
   const [tours, setTours] = useState<Tour[]>(() => {
@@ -730,6 +740,10 @@ export function App() {
     );
   }
 
+  if (!isAdminAuthenticated) {
+    return <AdminLoginView onLoginSuccess={() => setIsAdminAuthenticated(true)} />;
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex font-sans">
       {/* Desktop Sidebar */}
@@ -912,6 +926,18 @@ export function App() {
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
+
+              <button
+                onClick={() => {
+                  localStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
+                  setIsAdminAuthenticated(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800/80 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700/80 hover:border-rose-500/40 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                title="Sign out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
 
               {/* Devotee Self-Registration Portal Quick Button */}
               <button
