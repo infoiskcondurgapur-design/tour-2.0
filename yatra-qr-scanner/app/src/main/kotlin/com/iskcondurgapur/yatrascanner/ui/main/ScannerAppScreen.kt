@@ -115,6 +115,7 @@ import com.iskcondurgapur.yatrascanner.data.ScanCheckInOutcome
 import com.iskcondurgapur.yatrascanner.data.SupabaseRepository
 import com.iskcondurgapur.yatrascanner.data.TourInfo
 import com.iskcondurgapur.yatrascanner.data.UserRole
+import com.iskcondurgapur.yatrascanner.data.YatraPassData
 import com.iskcondurgapur.yatrascanner.ui.auth.LoginScreen
 import com.iskcondurgapur.yatrascanner.ui.registration.RegistrationScreen
 import com.iskcondurgapur.yatrascanner.ui.scanner.QrCameraPreview
@@ -538,6 +539,62 @@ fun ScannerAppScreen() {
                             rejectedQrMessage = null
                             selectedTab = 0
                         },
+                        onSelectPendingPass = { pass, pendingSession ->
+                            val passKey = SupabaseRepository.normalizePassNumber(pass.registrationNumber)
+                            val seatMerged = listOf(pass.vehicleName, pass.seatNumber)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" - ")
+                            val yatraData = YatraPassData(
+                                id = pass.id,
+                                isYatraPass = true,
+                                passNumber = pass.registrationNumber,
+                                fullName = pass.fullName,
+                                tourName = pass.tourName,
+                                phone = pass.phoneNumber,
+                                emergencyPhone = "",
+                                leaderName = pass.leaderName,
+                                seatInfo = seatMerged,
+                                travelClass = "",
+                                trainInfo = "",
+                                pnr = "",
+                                boardingStation = "",
+                                bloodGroup = "",
+                                status = pass.status.uppercase(),
+                                gender = pass.gender,
+                                roomNumber = pass.roomNumber,
+                                agreedFee = pass.agreedFee,
+                                paidAmount = pass.paidAmount,
+                                dueAmount = pass.dueAmount,
+                                photoUrl = pass.photoUrl,
+                                aadhaarUrl = pass.aadhaarUrl,
+                                rawText = ""
+                            )
+                            val dummyRecord = CheckInRecord(
+                                id = "preview_${pass.id}",
+                                dateKey = todayKey,
+                                session = pendingSession,
+                                passKey = passKey,
+                                passNumber = pass.registrationNumber,
+                                fullName = pass.fullName,
+                                tourName = pass.tourName,
+                                leaderName = pass.leaderName,
+                                emergencyPhone = "",
+                                phone = pass.phoneNumber,
+                                rawText = "",
+                                timestampMillis = System.currentTimeMillis()
+                            )
+                            val statuses = checkInRepo.getTodayStatusesForPass(records, passKey, todayKey)
+                            scanOutcome = ScanCheckInOutcome(
+                                record = dummyRecord,
+                                passData = yatraData,
+                                alreadyTaken = false,
+                                previousTimeMillis = null,
+                                todayStatuses = statuses,
+                                isPendingPreview = true
+                            )
+                            rejectedQrMessage = null
+                            selectedTab = 0
+                        },
                         onCallPhone = dialPhone
                     )
                 }
@@ -583,6 +640,62 @@ fun ScannerAppScreen() {
                                 alreadyTaken = true,
                                 previousTimeMillis = rec.timestampMillis,
                                 todayStatuses = statuses
+                            )
+                            rejectedQrMessage = null
+                            selectedTab = 0
+                        },
+                        onSelectPendingPass = { pass, pendingSession ->
+                            val passKey = SupabaseRepository.normalizePassNumber(pass.registrationNumber)
+                            val seatMerged = listOf(pass.vehicleName, pass.seatNumber)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" - ")
+                            val yatraData = YatraPassData(
+                                id = pass.id,
+                                isYatraPass = true,
+                                passNumber = pass.registrationNumber,
+                                fullName = pass.fullName,
+                                tourName = pass.tourName,
+                                phone = pass.phoneNumber,
+                                emergencyPhone = "",
+                                leaderName = pass.leaderName,
+                                seatInfo = seatMerged,
+                                travelClass = "",
+                                trainInfo = "",
+                                pnr = "",
+                                boardingStation = "",
+                                bloodGroup = "",
+                                status = pass.status.uppercase(),
+                                gender = pass.gender,
+                                roomNumber = pass.roomNumber,
+                                agreedFee = pass.agreedFee,
+                                paidAmount = pass.paidAmount,
+                                dueAmount = pass.dueAmount,
+                                photoUrl = pass.photoUrl,
+                                aadhaarUrl = pass.aadhaarUrl,
+                                rawText = ""
+                            )
+                            val dummyRecord = CheckInRecord(
+                                id = "preview_${pass.id}",
+                                dateKey = todayKey,
+                                session = pendingSession,
+                                passKey = passKey,
+                                passNumber = pass.registrationNumber,
+                                fullName = pass.fullName,
+                                tourName = pass.tourName,
+                                leaderName = pass.leaderName,
+                                emergencyPhone = "",
+                                phone = pass.phoneNumber,
+                                rawText = "",
+                                timestampMillis = System.currentTimeMillis()
+                            )
+                            val statuses = checkInRepo.getTodayStatusesForPass(records, passKey, todayKey)
+                            scanOutcome = ScanCheckInOutcome(
+                                record = dummyRecord,
+                                passData = yatraData,
+                                alreadyTaken = false,
+                                previousTimeMillis = null,
+                                todayStatuses = statuses,
+                                isPendingPreview = true
                             )
                             rejectedQrMessage = null
                             selectedTab = 0
@@ -883,6 +996,7 @@ private fun ScannedOutcomeView(
 ) {
     val record = outcome.record
     val isDuplicate = outcome.alreadyTaken
+    val isPending = outcome.isPendingPreview
     val session = record.session
     val photoUrl = outcome.passData.photoUrl
     val aadhaarUrl = outcome.passData.aadhaarUrl
@@ -912,13 +1026,21 @@ private fun ScannedOutcomeView(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Primary Result Banner: Green for Newly Marked, Rose/Orange Alert for Already Taken
+        // Primary Result Banner: Orange for Pending Preview, Green for Newly Marked, Rose for Already Taken
         Surface(
-            color = if (isDuplicate) RoseSoft else EmeraldSoft,
+            color = when {
+                isPending -> OrangeSoft
+                isDuplicate -> RoseSoft
+                else -> EmeraldSoft
+            },
             shape = RoundedCornerShape(18.dp),
             border = BorderStroke(
                 2.dp,
-                if (isDuplicate) RoseEmergency else EmeraldVerified
+                when {
+                    isPending -> OrangePrimary
+                    isDuplicate -> RoseEmergency
+                    else -> EmeraldVerified
+                }
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -927,23 +1049,31 @@ private fun ScannedOutcomeView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = if (isDuplicate) Icons.Rounded.WarningAmber else Icons.Rounded.CheckCircle,
+                    imageVector = when {
+                        isPending -> Icons.Rounded.HourglassEmpty
+                        isDuplicate -> Icons.Rounded.WarningAmber
+                        else -> Icons.Rounded.CheckCircle
+                    },
                     contentDescription = null,
-                    tint = if (isDuplicate) RoseEmergency else EmeraldVerified,
+                    tint = when {
+                        isPending -> OrangePrimary
+                        isDuplicate -> RoseEmergency
+                        else -> EmeraldVerified
+                    },
                     modifier = Modifier.size(34.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isDuplicate) {
-                            when (session) {
+                        text = when {
+                            isPending -> "PENDING: ${session.label.uppercase()}"
+                            isDuplicate -> when (session) {
                                 CheckInSession.CHECK_IN -> "ALREADY CHECKED IN!"
                                 CheckInSession.CHECK_OUT -> "ALREADY CHECKED OUT!"
                                 CheckInSession.CLASS -> "ALREADY MARKED: CLASS!"
                                 else -> "ALREADY TAKEN: ${session.label.uppercase()}!"
                             }
-                        } else {
-                            when (session) {
+                            else -> when (session) {
                                 CheckInSession.CHECK_IN -> "CHECK-IN SUCCESSFUL"
                                 CheckInSession.CHECK_OUT -> "CHECK-OUT SUCCESSFUL"
                                 CheckInSession.CLASS -> "ATTENDANCE MARKED"
@@ -952,20 +1082,28 @@ private fun ScannedOutcomeView(
                         },
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
-                        color = if (isDuplicate) RoseEmergency else EmeraldVerified
+                        color = when {
+                            isPending -> OrangeDeep
+                            isDuplicate -> RoseEmergency
+                            else -> EmeraldVerified
+                        }
                     )
                     Text(
-                        text = if (isDuplicate) {
-                            "Already recorded today at ${formatTimeShort(outcome.previousTimeMillis ?: record.timestampMillis)}"
-                        } else {
-                            "Verified & marked at ${formatTimeShort(record.timestampMillis)}"
+                        text = when {
+                            isPending -> "Not scanned yet today for ${session.label}"
+                            isDuplicate -> "Already recorded today at ${formatTimeShort(outcome.previousTimeMillis ?: record.timestampMillis)}"
+                            else -> "Verified & marked at ${formatTimeShort(record.timestampMillis)}"
                         },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isDuplicate) RoseEmergency else SlateInk
+                        color = when {
+                            isPending -> SlateInk
+                            isDuplicate -> RoseEmergency
+                            else -> SlateInk
+                        }
                     )
                 }
-                if (!isDuplicate) {
+                if (!isDuplicate && !isPending) {
                     TextButton(onClick = onUndo) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Undo,
@@ -1423,6 +1561,7 @@ private fun RecordsHistoryView(
     onSearchChange: (String) -> Unit,
     onClearAll: () -> Unit,
     onSelectRecord: (CheckInRecord) -> Unit,
+    onSelectPendingPass: (RegisteredPass, CheckInSession) -> Unit,
     onCallPhone: (String) -> Unit
 ) {
     var showPendingTab by remember(initialPendingTab) { mutableStateOf(initialPendingTab) }
@@ -1629,7 +1768,9 @@ private fun RecordsHistoryView(
                 ) {
                     items(pendingPasses, key = { it.id }) { pass ->
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectPendingPass(pass, pendingSession) },
                             colors = CardDefaults.cardColors(containerColor = WhitePure),
                             border = BorderStroke(1.dp, RoseEmergency.copy(alpha = 0.35f)),
                             shape = RoundedCornerShape(14.dp)

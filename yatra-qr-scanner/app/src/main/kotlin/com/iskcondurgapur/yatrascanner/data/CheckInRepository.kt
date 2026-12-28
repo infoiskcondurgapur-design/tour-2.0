@@ -42,7 +42,8 @@ data class ScanCheckInOutcome(
     val passData: YatraPassData,
     val alreadyTaken: Boolean,
     val previousTimeMillis: Long?,
-    val todayStatuses: Map<CheckInSession, Long?>
+    val todayStatuses: Map<CheckInSession, Long?>,
+    val isPendingPreview: Boolean = false
 )
 
 class CheckInRepository(context: Context) {
