@@ -29,6 +29,7 @@ data class RegisteredPass(
     val paidAmount: Double = 0.0,
     val dueAmount: Double = 0.0,
     val gender: String = "",
+    val seatType: String = "",
     val roomNumber: String = "",
     val photoUrl: String = "",
     val aadhaarUrl: String = ""
@@ -306,6 +307,7 @@ class SupabaseRepository(context: Context) {
                 put("paid_amount", item.paidAmount)
                 put("due_amount", item.dueAmount)
                 put("gender", item.gender)
+                put("seat_type", item.seatType)
                 put("room_number", item.roomNumber)
                 put("photo_url", item.photoUrl)
                 put("aadhaar_url", item.aadhaarUrl)
@@ -349,6 +351,13 @@ class SupabaseRepository(context: Context) {
                     Regex("\\[Room:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE)
                         .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
                 }
+                val directSeatType = obj.optString("seat_type").takeUnless { it == "null" } ?: ""
+                val extractedSeatType = if (directSeatType.isNotEmpty() && directSeatType != "None") {
+                    directSeatType
+                } else {
+                    Regex("(?:Seat Type:|\\[SeatType:)\\s*([^|,\\n\\]]+)", RegexOption.IGNORE_CASE)
+                        .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                }
                 list.add(
                     RegisteredPass(
                         id = obj.optString("id"),
@@ -364,6 +373,7 @@ class SupabaseRepository(context: Context) {
                         paidAmount = obj.optDouble("paid_amount", 0.0),
                         dueAmount = obj.optDouble("due_amount", 0.0),
                         gender = obj.optString("gender").takeUnless { it == "null" } ?: "",
+                        seatType = extractedSeatType,
                         roomNumber = extractedRoom,
                         photoUrl = extractedPhoto,
                         aadhaarUrl = extractedAadhaar

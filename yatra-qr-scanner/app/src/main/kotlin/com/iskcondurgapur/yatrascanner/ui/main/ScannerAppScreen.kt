@@ -252,6 +252,7 @@ fun ScannerAppScreen() {
                             phone = dbMatch.phoneNumber.ifBlank { parsed.phone },
                             leaderName = dbMatch.leaderName.ifBlank { parsed.leaderName },
                             seatInfo = seatMerged,
+                            travelClass = dbMatch.seatType.ifBlank { parsed.travelClass },
                             status = dbMatch.status.uppercase(),
                             gender = dbMatch.gender,
                             roomNumber = dbMatch.roomNumber,
@@ -519,6 +520,7 @@ fun ScannerAppScreen() {
                                     .filter { it.isNotBlank() }
                                     .joinToString(" - ")
                                     .ifEmpty { parsedRec.seatInfo },
+                                travelClass = matchedPass?.seatType?.ifBlank { parsedRec.travelClass } ?: parsedRec.travelClass,
                                 status = matchedPass?.status?.uppercase() ?: parsedRec.status,
                                 gender = matchedPass?.gender ?: "",
                                 roomNumber = matchedPass?.roomNumber ?: "",
@@ -554,7 +556,7 @@ fun ScannerAppScreen() {
                                 emergencyPhone = "",
                                 leaderName = pass.leaderName,
                                 seatInfo = seatMerged,
-                                travelClass = "",
+                                travelClass = pass.seatType,
                                 trainInfo = "",
                                 pnr = "",
                                 boardingStation = "",
@@ -624,6 +626,7 @@ fun ScannerAppScreen() {
                                     .filter { it.isNotBlank() }
                                     .joinToString(" - ")
                                     .ifEmpty { parsedRec.seatInfo },
+                                travelClass = matchedPass?.seatType?.ifBlank { parsedRec.travelClass } ?: parsedRec.travelClass,
                                 status = matchedPass?.status?.uppercase() ?: parsedRec.status,
                                 gender = matchedPass?.gender ?: "",
                                 roomNumber = matchedPass?.roomNumber ?: "",
@@ -659,7 +662,7 @@ fun ScannerAppScreen() {
                                 emergencyPhone = "",
                                 leaderName = pass.leaderName,
                                 seatInfo = seatMerged,
-                                travelClass = "",
+                                travelClass = pass.seatType,
                                 trainInfo = "",
                                 pnr = "",
                                 boardingStation = "",
@@ -1211,10 +1214,14 @@ private fun ScannedOutcomeView(
                     if (isAdmin) {
                         val seatDisplay = listOfNotNull(
                             outcome.passData.seatInfo.takeIf { it.isNotBlank() },
-                            outcome.passData.travelClass.takeIf { it.isNotBlank() },
                             outcome.passData.pnr.takeIf { it.isNotBlank() }?.let { "PNR: $it" }
                         ).joinToString(" • ").ifEmpty { "Not Assigned" }
                         DetailRow("Train Seat No", seatDisplay, highlight = outcome.passData.seatInfo.isNotBlank())
+                        DetailRow(
+                            "Seat Type",
+                            outcome.passData.travelClass.takeIf { it.isNotBlank() && it != "None" } ?: "Not Assigned",
+                            highlight = outcome.passData.travelClass.isNotBlank() && outcome.passData.travelClass != "None"
+                        )
 
                         val roomNo = outcome.passData.roomNumber.trim()
                         DetailRow(

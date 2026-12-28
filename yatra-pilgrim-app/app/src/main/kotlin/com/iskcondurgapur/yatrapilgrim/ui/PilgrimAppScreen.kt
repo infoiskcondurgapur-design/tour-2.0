@@ -367,9 +367,10 @@ fun PilgrimAppScreen() {
                         )
                     }
 
-                    if (activePass.seatType.isNotBlank() && activePass.seatType != "None") {
-                        InfoRow("Travel Class", activePass.seatType)
-                    }
+                    InfoRow(
+                        "Seat Type",
+                        activePass.seatType.takeIf { it.isNotBlank() && it != "None" } ?: "Not Assigned"
+                    )
                     if (activePass.pnrNumber.isNotBlank()) {
                         InfoRow("PNR Number", activePass.pnrNumber)
                     }
