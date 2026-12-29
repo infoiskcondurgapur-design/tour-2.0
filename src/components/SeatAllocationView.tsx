@@ -992,9 +992,20 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
                               )}
                             </div>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <strong className="text-white text-sm">
-                                {pilgrim.fullName}
-                              </strong>
+                              {onUpdateRegistration ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenPilgrimEdit(pilgrim)}
+                                  className="text-left font-bold text-white hover:text-orange-400 hover:underline underline-offset-2 text-sm cursor-pointer transition-colors"
+                                  title="Click to edit pilgrim details"
+                                >
+                                  {pilgrim.fullName}
+                                </button>
+                              ) : (
+                                <strong className="text-white text-sm">
+                                  {pilgrim.fullName}
+                                </strong>
+                              )}
                               {pilgrim.leaderName && (
                                 <span className="text-[10px] bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1 rounded font-semibold truncate max-w-[120px]" title={`Leader: ${pilgrim.leaderName}`}>
                                   👑 {pilgrim.leaderName}

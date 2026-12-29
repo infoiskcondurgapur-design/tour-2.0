@@ -815,7 +815,14 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                           <span className="font-mono font-bold text-orange-400 text-[11px] block">
                             {reg.registrationNumber}
                           </span>
-                          <strong className="text-white text-sm">{reg.fullName}</strong>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(reg)}
+                            className="text-left font-bold text-white hover:text-orange-400 hover:underline underline-offset-2 text-sm cursor-pointer transition-colors"
+                            title="Click to edit pilgrim details"
+                          >
+                            {reg.fullName}
+                          </button>
                       {reg.leaderName && (
                         <span className="ml-2 inline-flex items-center gap-1 bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded text-[10px] font-semibold" title={`Group Leader: ${reg.leaderName}`}>
                           <Crown className="w-3 h-3 text-amber-400" />
