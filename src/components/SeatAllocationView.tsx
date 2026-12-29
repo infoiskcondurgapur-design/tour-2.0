@@ -27,7 +27,8 @@ import {
   Edit3,
   Share2,
   Train,
-  Ticket
+  Ticket,
+  Luggage
 } from 'lucide-react';
 import { PassengerRegistration, Tour, VehicleConfig, GenderType, CoachType } from '../types';
 import { 
@@ -78,6 +79,7 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
   // View Mode: 'table' (Sl. No, Full Name, Gender, Age, Seat Number) vs 'coach_map' (Visual Layout)
   const [viewMode, setViewMode] = useState<'table' | 'coach_map'>('table');
   const [showBadgesModal, setShowBadgesModal] = useState(false);
+  const [badgesInitialMode, setBadgesInitialMode] = useState<'id_card' | 'luggage_tag'>('id_card');
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
 
   // Selected Tour Object & Transportation Mode
@@ -688,12 +690,28 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
 
           {/* Print Badges Button */}
           <button
-            onClick={() => setShowBadgesModal(true)}
+            onClick={() => {
+              setBadgesInitialMode('id_card');
+              setShowBadgesModal(true);
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-slate-700/80 hover:border-orange-500/60 hover:bg-slate-800 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
             title="Print ID Cards & Pass Badges for this tour"
           >
             <Printer className="w-4 h-4 text-orange-400" />
             <span>ID Badges</span>
+          </button>
+
+          {/* Print Luggage Tags Button */}
+          <button
+            onClick={() => {
+              setBadgesInitialMode('luggage_tag');
+              setShowBadgesModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-slate-700/80 hover:border-amber-500/60 hover:bg-slate-800 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+            title="Print ID-Card Sized Luggage Tags with QR for this tour"
+          >
+            <Luggage className="w-4 h-4 text-amber-400" />
+            <span>Luggage Tags</span>
           </button>
 
           {/* WhatsApp Broadcast Button */}
@@ -2294,7 +2312,7 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
         </div>
       )}
 
-      {/* Badges Printing Modal */}
+      {/* Badges & Luggage Tags Printing Modal */}
       <PilgrimBadgesModal
         isOpen={showBadgesModal}
         onClose={() => setShowBadgesModal(false)}
@@ -2302,6 +2320,7 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
         tour={tours.find(t => (t.name || '').toLowerCase() === (selectedTourName || '').toLowerCase()) || null}
         tours={tours}
         tourName={selectedTourName}
+        initialMode={badgesInitialMode}
       />
 
       {/* WhatsApp Broadcast Kit Modal */}

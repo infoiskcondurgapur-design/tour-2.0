@@ -26,7 +26,8 @@ import {
   Sparkles,
   QrCode,
   Camera,
-  Upload
+  Upload,
+  Luggage
 } from 'lucide-react';
 import { PassengerRegistration, Tour, RefundStatus, SeatType, SEAT_TYPE_OPTIONS } from '../types';
 import { compressPassengerPhoto } from '../utils/photoHelper';
@@ -72,8 +73,9 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
   const [boardingFilter, setBoardingFilter] = useState<'ALL' | 'BOARDED' | 'NOT_BOARDED'>('ALL');
   const [leaderFilter, setLeaderFilter] = useState<string>('ALL');
 
-  // Modals for Badge Printing & WhatsApp Broadcast Kit
+  // Modals for Badge/Luggage Printing & WhatsApp Broadcast Kit
   const [showBadgesModal, setShowBadgesModal] = useState(false);
+  const [badgesInitialMode, setBadgesInitialMode] = useState<'id_card' | 'luggage_tag'>('id_card');
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
 
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
@@ -457,12 +459,27 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
           </button>
 
           <button
-            onClick={() => setShowBadgesModal(true)}
+            onClick={() => {
+              setBadgesInitialMode('id_card');
+              setShowBadgesModal(true);
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-slate-700/80 hover:border-orange-500/60 hover:bg-slate-800 text-slate-200 hover:text-white rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-md"
             title="Generate and print official pilgrim ID cards & badges"
           >
             <Printer className="w-4 h-4 text-orange-400" />
             <span>Print ID Badges</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setBadgesInitialMode('luggage_tag');
+              setShowBadgesModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-slate-700/80 hover:border-amber-500/60 hover:bg-slate-800 text-slate-200 hover:text-white rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-md"
+            title="Generate and print ID-card sized luggage tags with QR code"
+          >
+            <Luggage className="w-4 h-4 text-amber-400" />
+            <span>Luggage Tags</span>
           </button>
 
           <button
@@ -1798,7 +1815,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
         </div>
       )}
 
-      {/* Badges Printing Modal */}
+      {/* Badges & Luggage Tags Printing Modal */}
       <PilgrimBadgesModal
         isOpen={showBadgesModal}
         onClose={() => setShowBadgesModal(false)}
@@ -1806,6 +1823,7 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
         tour={currentTourObj}
         tours={tours}
         tourName={tourFilter !== 'ALL' ? tourFilter : 'All Tours'}
+        initialMode={badgesInitialMode}
       />
 
       {/* WhatsApp Broadcast Kit Modal */}

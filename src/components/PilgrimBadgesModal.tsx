@@ -15,10 +15,12 @@ import {
   Compass,
   FolderArchive,
   Loader2,
+  Luggage,
+  IdCard,
 } from 'lucide-react';
-import { PassengerRegistration, Tour, DEFAULT_EMERGENCY_PHONES } from '../types';
+import { PassengerRegistration, Tour, DEFAULT_EMERGENCY_PHONES, normalizeEmergencyPhones } from '../types';
 import { buildPilgrimQrPayload } from '../utils/qrPayload';
-import { renderIdCardToPngBlob } from '../utils/renderIdCardPng';
+import { renderIdCardToPngBlob, CardPrintMode } from '../utils/renderIdCardPng';
 
 interface PilgrimBadgesModalProps {
   isOpen: boolean;
@@ -27,6 +29,7 @@ interface PilgrimBadgesModalProps {
   tour?: Tour | null;
   tours?: Tour[];
   tourName: string;
+  initialMode?: CardPrintMode;
 }
 
 export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
@@ -36,6 +39,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
   tour,
   tours = [],
   tourName,
+  initialMode = 'id_card',
 }) => {
   const [selectedTourFilter, setSelectedTourFilter] = useState<string>(
     tourName && tourName !== 'All Tours' ? tourName : 'ALL'
@@ -44,18 +48,20 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
   const [onlyBoarded, setOnlyBoarded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [badgeTheme, setBadgeTheme] = useState<'saffron' | 'royal' | 'gold'>('saffron');
+  const [cardMode, setCardMode] = useState<CardPrintMode>(initialMode);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [singlePrintId, setSinglePrintId] = useState<string | null>(null);
   const [exportProgress, setExportProgress] = useState<{ current: number; total: number } | null>(null);
 
-  // Sync tour filter when modal opens with a new tourName
+  // Sync tour filter & mode when modal opens
   useEffect(() => {
     if (isOpen) {
       setSelectedTourFilter(tourName && tourName !== 'All Tours' ? tourName : 'ALL');
+      setCardMode(initialMode);
       setSelectedIds(new Set());
       setSinglePrintId(null);
     }
-  }, [isOpen, tourName]);
+  }, [isOpen, tourName, initialMode]);
 
   // Distinct tour names available in registrations
   const distinctTours = useMemo(() => {
@@ -171,12 +177,13 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
 
   const handleDownloadCardPng = async (pilgrim: PassengerRegistration) => {
     try {
-      const blob = await renderIdCardToPngBlob(pilgrim, badgeTheme);
+      const blob = await renderIdCardToPngBlob(pilgrim, badgeTheme, cardMode);
       const url = URL.createObjectURL(blob);
       const safeName = pilgrim.fullName.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+      const prefix = cardMode === 'luggage_tag' ? 'LuggageTag' : 'ID';
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ID_${pilgrim.registrationNumber}_${safeName || 'Pilgrim'}.png`;
+      a.download = `${prefix}_${pilgrim.registrationNumber}_${safeName || 'Pilgrim'}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
@@ -193,11 +200,12 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
     setExportProgress({ current: 0, total: targets.length });
     try {
       const zip = new JSZip();
+      const prefix = cardMode === 'luggage_tag' ? 'LuggageTag' : 'ID';
       for (let i = 0; i < targets.length; i++) {
         const pilgrim = targets[i];
-        const blob = await renderIdCardToPngBlob(pilgrim, badgeTheme);
+        const blob = await renderIdCardToPngBlob(pilgrim, badgeTheme, cardMode);
         const safeName = pilgrim.fullName.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
-        zip.file(`ID_${pilgrim.registrationNumber}_${safeName || 'Pilgrim'}.png`, blob);
+        zip.file(`${prefix}_${pilgrim.registrationNumber}_${safeName || 'Pilgrim'}.png`, blob);
         setExportProgress({ current: i + 1, total: targets.length });
       }
 
@@ -206,9 +214,10 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
       const tourSlug = (selectedTourFilter === 'ALL' ? 'All_Tours' : selectedTourFilter)
         .replace(/[^a-zA-Z0-9_-]+/g, '_')
         .replace(/^_+|_+$/g, '');
+      const zipPrefix = cardMode === 'luggage_tag' ? 'Luggage_Tags' : 'ID_Cards';
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ID_Cards_${tourSlug}_${targets.length}.zip`;
+      a.download = `${zipPrefix}_${tourSlug}_${targets.length}.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
     } catch (err) {
@@ -253,13 +262,15 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2 flex-wrap">
-                <span>Pilgrim ID Cards & QR Passes</span>
+                <span>{cardMode === 'luggage_tag' ? 'Printable Luggage Tags' : 'Pilgrim ID Cards & QR Passes'}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 font-mono">
                   {badgePilgrims.length} Ready
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                Scannable QR ID cards ({selectedTourFilter === 'ALL' ? 'All Tours' : selectedTourFilter}) • Size: 94mm × 64mm (8 per A4 Portrait)
+                {cardMode === 'luggage_tag'
+                  ? `Luggage tags (${selectedTourFilter === 'ALL' ? 'All Tours' : selectedTourFilter}) • ID Card Size: 94mm × 64mm (8 per A4)`
+                  : `Scannable QR ID cards (${selectedTourFilter === 'ALL' ? 'All Tours' : selectedTourFilter}) • Size: 94mm × 64mm (8 per A4 Portrait)`}
               </p>
             </div>
           </div>
@@ -297,6 +308,8 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
               <span>
                 {selectedIds.size > 0
                   ? `Print Selected (${selectedIds.size})`
+                  : cardMode === 'luggage_tag'
+                  ? `Print All Tags (${badgePilgrims.length})`
                   : `Print All Badges (${badgePilgrims.length})`}
               </span>
             </button>
@@ -392,33 +405,58 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400 font-semibold">Theme:</span>
+          <div className="flex items-center gap-3 flex-wrap">
             <div className="inline-flex rounded-lg border border-slate-800 p-0.5 bg-slate-950">
               <button
-                onClick={() => setBadgeTheme('saffron')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                  badgeTheme === 'saffron' ? 'bg-orange-500 text-white' : 'text-slate-400 hover:text-white'
+                type="button"
+                onClick={() => setCardMode('id_card')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                  cardMode === 'id_card' ? 'bg-orange-500 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Saffron
+                <IdCard className="w-3.5 h-3.5" />
+                <span>ID Card</span>
               </button>
               <button
-                onClick={() => setBadgeTheme('royal')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                  badgeTheme === 'royal' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                type="button"
+                onClick={() => setCardMode('luggage_tag')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                  cardMode === 'luggage_tag' ? 'bg-orange-500 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Royal Navy
+                <Luggage className="w-3.5 h-3.5" />
+                <span>Luggage Tag</span>
               </button>
-              <button
-                onClick={() => setBadgeTheme('gold')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                  badgeTheme === 'gold' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Golden
-              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 font-semibold">Theme:</span>
+              <div className="inline-flex rounded-lg border border-slate-800 p-0.5 bg-slate-950">
+                <button
+                  onClick={() => setBadgeTheme('saffron')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    badgeTheme === 'saffron' ? 'bg-orange-500 text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Saffron
+                </button>
+                <button
+                  onClick={() => setBadgeTheme('royal')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    badgeTheme === 'royal' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Royal Navy
+                </button>
+                <button
+                  onClick={() => setBadgeTheme('gold')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    badgeTheme === 'gold' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Golden
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -451,7 +489,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                     <div className={`${themeStyles.headerBg} px-3 py-1.5 flex items-center justify-between`}>
                       <div className="min-w-0">
                         <div className="font-extrabold text-[13px] uppercase tracking-wider leading-tight">
-                          ISKCON DURGAPUR YATRA
+                          {cardMode === 'luggage_tag' ? 'LUGGAGE TAG • ISKCON DURGAPUR' : 'ISKCON DURGAPUR YATRA'}
                         </div>
                         <div className="text-[11px] opacity-95 truncate max-w-[180px] font-semibold">
                           {pilgrim.tourName}
@@ -459,12 +497,12 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                       </div>
                       <div className="text-right flex-shrink-0">
                         <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-black/25 uppercase">
-                          PASS #{pilgrim.registrationNumber}
+                          {cardMode === 'luggage_tag' ? 'REG' : 'PASS'} #{pilgrim.registrationNumber}
                         </span>
                       </div>
                     </div>
 
-                    {/* Badge Body - Name, Age, Leader, Contact No + QR, and Full-Width Emerg Footer */}
+                    {/* Badge Body */}
                     <div className="px-2.5 py-1.5 flex-1 flex flex-col justify-between gap-1 min-h-0">
                       <div className="flex items-stretch justify-between gap-2 min-h-0 flex-1">
                         <div className="flex-1 min-w-0">
@@ -475,32 +513,65 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                               </h3>
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-0.5">
-                              <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold">
-                                AGE:
-                              </span>
-                              <strong className="text-slate-200 print:text-black font-bold">
-                                {pilgrim.age !== undefined ? `${pilgrim.age} yrs` : '—'}
-                              </strong>
-                            </div>
+                            {cardMode === 'luggage_tag' ? (
+                              <>
+                                <div className="flex items-center justify-between gap-2 pt-0.5">
+                                  <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                    REG NO:
+                                  </span>
+                                  <strong className={`font-mono ${themeStyles.accentText} font-bold truncate`}>
+                                    {pilgrim.registrationNumber || '—'}
+                                  </strong>
+                                </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
-                                LEADER:
-                              </span>
-                              <strong className={`${themeStyles.accentText} truncate`}>
-                                {pilgrim.leaderName ? pilgrim.leaderName : '—'}
-                              </strong>
-                            </div>
+                                <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                                  <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                    LEADER:
+                                  </span>
+                                  <strong className={`${themeStyles.accentText} truncate`}>
+                                    {pilgrim.leaderName ? pilgrim.leaderName : '—'}
+                                  </strong>
+                                </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
-                              <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
-                                CONTACT NO:
-                              </span>
-                              <strong className={`font-mono ${themeStyles.accentText} font-bold truncate`}>
-                                {pilgrim.phoneNumber || '—'}
-                              </strong>
-                            </div>
+                                <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                                  <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                    TAG TYPE:
+                                  </span>
+                                  <strong className="text-slate-200 print:text-black font-bold text-[11px] uppercase">
+                                    YATRA LUGGAGE
+                                  </strong>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="flex items-center justify-between gap-2 pt-0.5">
+                                  <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold">
+                                    AGE:
+                                  </span>
+                                  <strong className="text-slate-200 print:text-black font-bold">
+                                    {pilgrim.age !== undefined ? `${pilgrim.age} yrs` : '—'}
+                                  </strong>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                                  <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                    LEADER:
+                                  </span>
+                                  <strong className={`${themeStyles.accentText} truncate`}>
+                                    {pilgrim.leaderName ? pilgrim.leaderName : '—'}
+                                  </strong>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-800/60 print:border-slate-200">
+                                  <span className="text-[10.5px] text-slate-400 print:text-slate-600 uppercase font-semibold flex-shrink-0">
+                                    CONTACT NO:
+                                  </span>
+                                  <strong className={`font-mono ${themeStyles.accentText} font-bold truncate`}>
+                                    {pilgrim.phoneNumber || '—'}
+                                  </strong>
+                                </div>
+                              </>
+                            )}
                           </div>
                         </div>
 
@@ -515,7 +586,7 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                             fgColor="#0f172a"
                           />
                           <span className="text-[8.5px] font-mono font-bold text-slate-700 tracking-wider mt-0.5 uppercase leading-none">
-                            SCAN PASS
+                            {cardMode === 'luggage_tag' ? 'SCAN TAG' : 'SCAN PASS'}
                           </span>
                         </div>
                       </div>
@@ -527,7 +598,9 @@ export const PilgrimBadgesModal: React.FC<PilgrimBadgesModalProps> = ({
                           <span>EMERG:</span>
                         </span>
                         <strong className="font-mono text-[14px] text-rose-300 print:text-rose-800 font-extrabold tracking-tight leading-none">
-                          {DEFAULT_EMERGENCY_PHONES}
+                          {cardMode === 'luggage_tag'
+                            ? normalizeEmergencyPhones(pilgrim.emergencyPhone) || DEFAULT_EMERGENCY_PHONES
+                            : DEFAULT_EMERGENCY_PHONES}
                         </strong>
                       </div>
 

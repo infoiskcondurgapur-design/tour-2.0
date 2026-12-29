@@ -141,6 +141,7 @@ export function App() {
 
   const [selectedTour, setSelectedTour] = useState<string>('ALL');
   const [showGlobalIdCardsModal, setShowGlobalIdCardsModal] = useState(false);
+  const [globalCardsInitialMode, setGlobalCardsInitialMode] = useState<'id_card' | 'luggage_tag'>('id_card');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [dbStatus, setDbStatus] = useState<'connected' | 'syncing' | 'offline' | 'needs_setup'>('syncing');
   const [showDbModal, setShowDbModal] = useState(false);
@@ -761,7 +762,14 @@ export function App() {
           allocatedSeatsCount={allocatedSeatsCount}
           allocatedRoomsCount={registrations.filter(r => r.roomNumber).length}
           expensesCount={expensesCount}
-          onOpenIdCards={() => setShowGlobalIdCardsModal(true)}
+          onOpenIdCards={() => {
+            setGlobalCardsInitialMode('id_card');
+            setShowGlobalIdCardsModal(true);
+          }}
+          onOpenLuggageTags={() => {
+            setGlobalCardsInitialMode('luggage_tag');
+            setShowGlobalIdCardsModal(true);
+          }}
         />
       </div>
 
@@ -791,6 +799,12 @@ export function App() {
               expensesCount={expensesCount}
               onOpenIdCards={() => {
                 setMobileMenuOpen(false);
+                setGlobalCardsInitialMode('id_card');
+                setShowGlobalIdCardsModal(true);
+              }}
+              onOpenLuggageTags={() => {
+                setMobileMenuOpen(false);
+                setGlobalCardsInitialMode('luggage_tag');
                 setShowGlobalIdCardsModal(true);
               }}
             />
@@ -2297,7 +2311,7 @@ NOTIFY pgrst, 'reload schema';`;
           </div>
         )}
 
-        {/* Global ID Cards with QR Modal */}
+        {/* Global ID Cards & Luggage Tags with QR Modal */}
         <PilgrimBadgesModal
           isOpen={showGlobalIdCardsModal}
           onClose={() => setShowGlobalIdCardsModal(false)}
@@ -2305,6 +2319,7 @@ NOTIFY pgrst, 'reload schema';`;
           tour={selectedTourObj}
           tours={tours}
           tourName={selectedTour === 'ALL' ? 'All Tours' : selectedTour}
+          initialMode={globalCardsInitialMode}
         />
       </div>
     </div>

@@ -10,7 +10,8 @@ import {
   BedDouble,
   Receipt,
   Globe,
-  QrCode
+  QrCode,
+  Luggage
 } from 'lucide-react';
 import { ThemeToggle } from '../context/ThemeContext';
 
@@ -28,6 +29,7 @@ interface SidebarProps {
   allocatedRoomsCount?: number;
   expensesCount?: number;
   onOpenIdCards?: () => void;
+  onOpenLuggageTags?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -44,6 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   allocatedRoomsCount = 0,
   expensesCount = 0,
   onOpenIdCards,
+  onOpenLuggageTags,
 }) => {
   const formatINR = (val: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -186,6 +189,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span>ID Cards (QR)</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded font-bold uppercase bg-orange-500/20 text-orange-300">
                   QR
+                </span>
+              </div>
+            )}
+          </button>
+        )}
+
+        {onOpenLuggageTags && (
+          <button
+            type="button"
+            onClick={onOpenLuggageTags}
+            title={collapsed ? 'Luggage Tags (QR)' : undefined}
+            className="w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 text-slate-300 hover:text-white hover:bg-amber-500/15 border border-transparent hover:border-amber-500/30"
+          >
+            <Luggage className="w-5 h-5 flex-shrink-0 text-amber-400" />
+            {!collapsed && (
+              <div className="flex-1 flex items-center justify-between text-left">
+                <span>Luggage Tags</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-300">
+                  TAG
                 </span>
               </div>
             )}
