@@ -216,6 +216,8 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
   const [pEditAge, setPEditAge] = useState<number | ''>(45);
   const [pEditPhone, setPEditPhone] = useState('');
   const [pEditAddress, setPEditAddress] = useState('');
+  const [pEditSeatNumber, setPEditSeatNumber] = useState('');
+  const [pEditRoomNumber, setPEditRoomNumber] = useState('');
   const [pEditNotes, setPEditNotes] = useState('');
 
   const handleOpenPilgrimEdit = (p: PassengerRegistration) => {
@@ -226,6 +228,8 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
     setPEditAge(p.age ?? '');
     setPEditPhone(p.phoneNumber);
     setPEditAddress(p.address || '');
+    setPEditSeatNumber(p.seatNumber || '');
+    setPEditRoomNumber(p.roomNumber || '');
     const cleanUserNotes = (p.notes || '')
       .replace(/(?:^|\s*\|\s*)Seat Type:\s*[^|,\n\]]+/gi, '')
       .replace(/(?:^|\s*\|\s*)\[SeatType:\s*[^\]]+\]/gi, '')
@@ -271,6 +275,8 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
       age: pEditAge !== '' ? Number(pEditAge) : undefined,
       phoneNumber: pEditPhone.trim(),
       address: pEditAddress.trim(),
+      seatNumber: pEditSeatNumber.trim() ? pEditSeatNumber.trim().toUpperCase() : undefined,
+      roomNumber: pEditRoomNumber.trim() ? pEditRoomNumber.trim().toUpperCase() : undefined,
       notes: pEditNotes.trim(),
     };
     onUpdateRegistration(updated);
@@ -2267,6 +2273,29 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
                     onChange={(e) => setPEditAddress(e.target.value)}
                     placeholder="e.g. Kolkata, West Bengal"
                     className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-2 text-slate-200 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Seat / Berth No</label>
+                  <input
+                    type="text"
+                    value={pEditSeatNumber}
+                    onChange={(e) => setPEditSeatNumber(e.target.value)}
+                    placeholder="e.g. 1A, S3-45, B2-12"
+                    className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-2 text-cyan-300 font-mono uppercase focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Room No (হোটেল/ধর্মশালা)</label>
+                  <input
+                    type="text"
+                    value={pEditRoomNumber}
+                    onChange={(e) => setPEditRoomNumber(e.target.value)}
+                    placeholder="e.g. 101, A-204"
+                    className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-2 text-emerald-300 font-mono uppercase focus:outline-none"
                   />
                 </div>
               </div>
