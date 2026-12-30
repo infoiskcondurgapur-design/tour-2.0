@@ -138,6 +138,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
   const editAadhaarInputRef = React.useRef<HTMLInputElement | null>(null);
   const [editRoomNumber, setEditRoomNumber] = useState('');
   const [editStatus, setEditStatus] = useState<'paid' | 'partial' | 'unpaid' | 'refunded'>('unpaid');
+  const [editPasscode, setEditPasscode] = useState('');
+  const [editPasscodeError, setEditPasscodeError] = useState('');
 
   // Delete Confirmation Modal State
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<PassengerRegistration | null>(null);
@@ -219,6 +221,8 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
     setEditAadhaarUrl(reg.aadhaarUrl || '');
     setEditRoomNumber(reg.roomNumber || '');
     setEditStatus(reg.status);
+    setEditPasscode('');
+    setEditPasscodeError('');
   };
 
   // Auto-calculate age in Edit Modal when Date of Birth changes
@@ -244,6 +248,11 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTarget) return;
+
+    if (editPasscode.trim() !== '8354') {
+      setEditPasscodeError('Invalid 4-digit passcode! Nothing was changed.');
+      return;
+    }
 
     if (!editFullName.trim() || !editPhoneNumber.trim() || !editTourName.trim()) {
       alert('Please fill in required fields (Name, Phone, and Tour Name).');
@@ -1562,6 +1571,28 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                     {formatINR(Math.max(0, Number(editAgreedFee || 0) - Math.max(0, Number(editPaidAmount || 0) - (editingTarget.refundAmount || 0))))}
                   </strong>
                 </div>
+              </div>
+
+              {/* Required 4-Digit Admin Passcode */}
+              <div className="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-1.5">
+                <label className="block text-amber-300 font-bold text-xs">
+                  4-Digit Admin Passcode (Required to Save Changes)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={editPasscode}
+                  onChange={(e) => {
+                    setEditPasscode(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setEditPasscodeError('');
+                  }}
+                  placeholder="Enter 4-digit passcode (••••)"
+                  className="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-white font-mono tracking-widest focus:outline-none"
+                />
+                {editPasscodeError && (
+                  <p className="text-rose-400 text-xs font-semibold">{editPasscodeError}</p>
+                )}
               </div>
 
               {/* Modal Action Buttons */}

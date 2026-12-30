@@ -430,15 +430,37 @@ class SupabaseRepository(context: Context) {
         }
     }
 
-    suspend fun updateSeatAndRoom(
+    suspend fun updatePilgrimDetails(
         passId: String,
         registrationNumber: String,
+        fullName: String,
+        phoneNumber: String,
+        gender: String,
         seatNumber: String,
-        roomNumber: String
+        roomNumber: String,
+        agreedFee: Double,
+        paidAmount: Double
     ): Result<RegisteredPass> = withContext(Dispatchers.IO) {
         try {
+            val cleanName = fullName.trim()
+            if (cleanName.isEmpty()) {
+                return@withContext Result.failure(IllegalStateException("Name cannot be empty."))
+            }
+            val cleanPhone = phoneNumber.trim()
+            if (cleanPhone.isEmpty()) {
+                return@withContext Result.failure(IllegalStateException("Contact No cannot be empty."))
+            }
             val cleanSeat = seatNumber.trim().uppercase(Locale.US)
             val cleanRoom = roomNumber.trim().uppercase(Locale.US)
+            val cleanAgreed = agreedFee.coerceAtLeast(0.0)
+            val cleanPaid = paidAmount.coerceAtLeast(0.0)
+            val cleanDue = (cleanAgreed - cleanPaid).coerceAtLeast(0.0)
+            val cleanStatus = when {
+                cleanAgreed > 0 && cleanPaid >= cleanAgreed -> "paid"
+                cleanPaid > 0 -> "partial"
+                else -> "unpaid"
+            }
+
             val nowMillis = System.currentTimeMillis()
             val updatedAtIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
                 timeZone = java.util.TimeZone.getTimeZone("UTC")
@@ -469,6 +491,13 @@ class SupabaseRepository(context: Context) {
             }.joinToString(" | ")
 
             val patchPayload = JSONObject().apply {
+                put("full_name", cleanName)
+                put("phone_number", cleanPhone)
+                put("gender", gender.trim().ifEmpty { JSONObject.NULL })
+                put("agreed_fee", cleanAgreed)
+                put("paid_amount", cleanPaid)
+                put("due_amount", cleanDue)
+                put("status", cleanStatus)
                 put("seat_number", cleanSeat.ifEmpty { JSONObject.NULL })
                 put("notes", updatedNotes.ifEmpty { JSONObject.NULL })
                 put("updated_at", updatedAtIso)
@@ -490,7 +519,7 @@ class SupabaseRepository(context: Context) {
             }
             if (idx >= 0) {
                 cached[idx] = updated
-                // Re-save raw JSON isn't strictly required if we refresh, or update via sync; keep response merged
+                saveRegistrationsToCache(cached)
             }
 
             Result.success(updated)

@@ -219,6 +219,8 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
   const [pEditSeatNumber, setPEditSeatNumber] = useState('');
   const [pEditRoomNumber, setPEditRoomNumber] = useState('');
   const [pEditNotes, setPEditNotes] = useState('');
+  const [pEditPasscode, setPEditPasscode] = useState('');
+  const [pEditPasscodeError, setPEditPasscodeError] = useState('');
 
   const handleOpenPilgrimEdit = (p: PassengerRegistration) => {
     setPilgrimEditTarget(p);
@@ -230,6 +232,8 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
     setPEditAddress(p.address || '');
     setPEditSeatNumber(p.seatNumber || '');
     setPEditRoomNumber(p.roomNumber || '');
+    setPEditPasscode('');
+    setPEditPasscodeError('');
     const cleanUserNotes = (p.notes || '')
       .replace(/(?:^|\s*\|\s*)Seat Type:\s*[^|,\n\]]+/gi, '')
       .replace(/(?:^|\s*\|\s*)\[SeatType:\s*[^\]]+\]/gi, '')
@@ -267,6 +271,10 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
   const handleSavePilgrimEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!pilgrimEditTarget || !onUpdateRegistration) return;
+    if (pEditPasscode.trim() !== '8354') {
+      setPEditPasscodeError('Invalid 4-digit passcode! Nothing was changed.');
+      return;
+    }
     const updated: PassengerRegistration = {
       ...pilgrimEditTarget,
       fullName: pEditName.trim(),
@@ -2309,6 +2317,27 @@ export const SeatAllocationView: React.FC<SeatAllocationViewProps> = ({
                   placeholder="e.g. Senior citizen, diet preferences"
                   className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-2 text-slate-200 focus:outline-none"
                 />
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-1.5">
+                <label className="block text-amber-300 font-bold text-xs">
+                  4-Digit Admin Passcode (Required to Save Changes)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pEditPasscode}
+                  onChange={(e) => {
+                    setPEditPasscode(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setPEditPasscodeError('');
+                  }}
+                  placeholder="Enter 4-digit passcode (••••)"
+                  className="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-white font-mono tracking-widest focus:outline-none"
+                />
+                {pEditPasscodeError && (
+                  <p className="text-rose-400 text-xs font-semibold">{pEditPasscodeError}</p>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-2">

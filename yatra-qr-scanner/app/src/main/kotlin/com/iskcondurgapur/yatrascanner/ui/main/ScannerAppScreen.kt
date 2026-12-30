@@ -38,6 +38,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
@@ -214,15 +217,27 @@ fun ScannerAppScreen() {
     }
 
     var editingPass by remember { mutableStateOf<RegisteredPass?>(null) }
+    var editNameInput by remember { mutableStateOf("") }
+    var editPhoneInput by remember { mutableStateOf("") }
+    var editGenderInput by remember { mutableStateOf("Male") }
     var editSeatInput by remember { mutableStateOf("") }
     var editRoomInput by remember { mutableStateOf("") }
+    var editAgreedFeeInput by remember { mutableStateOf("") }
+    var editPaidInput by remember { mutableStateOf("") }
+    var editPasscodeInput by remember { mutableStateOf("") }
     var isSavingSeatRoom by remember { mutableStateOf(false) }
     var editSeatRoomError by remember { mutableStateOf<String?>(null) }
 
     val openSeatRoomEditor: (RegisteredPass) -> Unit = { pass ->
         editingPass = pass
+        editNameInput = pass.fullName
+        editPhoneInput = pass.phoneNumber
+        editGenderInput = pass.gender.ifBlank { "Male" }
         editSeatInput = pass.seatNumber
         editRoomInput = pass.roomNumber
+        editAgreedFeeInput = if (pass.agreedFee > 0) pass.agreedFee.toInt().toString() else "0"
+        editPaidInput = if (pass.paidAmount > 0) pass.paidAmount.toInt().toString() else "0"
+        editPasscodeInput = ""
         editSeatRoomError = null
     }
 
@@ -861,6 +876,10 @@ fun ScannerAppScreen() {
 
     val targetPass = editingPass
     if (targetPass != null) {
+        val previewAgreed = editAgreedFeeInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val previewPaid = editPaidInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val previewDue = (previewAgreed - previewPaid).coerceAtLeast(0.0).toInt()
+
         AlertDialog(
             onDismissRequest = {
                 if (!isSavingSeatRoom) editingPass = null
@@ -869,13 +888,13 @@ fun ScannerAppScreen() {
             title = {
                 Column {
                     Text(
-                        text = "Edit Seat & Room No",
+                        text = "Edit Pilgrim Details",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
                         color = SlateInk
                     )
                     Text(
-                        text = "${targetPass.fullName} (#${targetPass.registrationNumber})",
+                        text = "#${targetPass.registrationNumber} • ${targetPass.tourName}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = OrangeDeep
@@ -883,23 +902,115 @@ fun ScannerAppScreen() {
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
-                        value = editSeatInput,
-                        onValueChange = { editSeatInput = it.uppercase() },
-                        label = { Text("Seat / Berth No") },
-                        placeholder = { Text("e.g. 1A, S3-45, B2-12") },
+                        value = editNameInput,
+                        onValueChange = { editNameInput = it },
+                        label = { Text("Full Name") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = editRoomInput,
-                        onValueChange = { editRoomInput = it.uppercase() },
-                        label = { Text("Room No (Hotel / Ashram)") },
-                        placeholder = { Text("e.g. 101, A-204") },
+                        value = editPhoneInput,
+                        onValueChange = { editPhoneInput = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }.take(15) },
+                        label = { Text("Contact No") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Text(
+                        text = "Gender",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SlateMuted
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Male", "Female", "Other").forEach { g ->
+                            val selected = editGenderInput.equals(g, ignoreCase = true)
+                            Surface(
+                                onClick = { editGenderInput = g },
+                                color = if (selected) OrangePrimary else OrangeSoft,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, if (selected) OrangePrimary else OrangeBorder),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = g,
+                                    textAlign = TextAlign.Center,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) WhitePure else OrangeDeep,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = editSeatInput,
+                            onValueChange = { editSeatInput = it.uppercase() },
+                            label = { Text("Seat No") },
+                            placeholder = { Text("1A / S3-45") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = editRoomInput,
+                            onValueChange = { editRoomInput = it.uppercase() },
+                            label = { Text("Room No") },
+                            placeholder = { Text("101 / A-204") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = editAgreedFeeInput,
+                            onValueChange = { editAgreedFeeInput = it.filter { ch -> ch.isDigit() }.take(7) },
+                            label = { Text("Total Fee (₹)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = editPaidInput,
+                            onValueChange = { editPaidInput = it.filter { ch -> ch.isDigit() }.take(7) },
+                            label = { Text("Paid (₹)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Text(
+                        text = "Calculated Due: ₹$previewDue",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (previewDue > 0) RoseEmergency else EmeraldVerified
+                    )
+
+                    HorizontalDivider(color = SlateLightBorder)
+
+                    OutlinedTextField(
+                        value = editPasscodeInput,
+                        onValueChange = {
+                            editPasscodeInput = it.filter { ch -> ch.isDigit() }.take(4)
+                            editSeatRoomError = null
+                        },
+                        label = { Text("4-Digit Admin Passcode (Required)") },
+                        placeholder = { Text("••••") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     if (editSeatRoomError != null) {
                         Text(
                             text = editSeatRoomError!!,
@@ -915,14 +1026,23 @@ fun ScannerAppScreen() {
                     enabled = !isSavingSeatRoom,
                     colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
                     onClick = {
+                        if (editPasscodeInput.trim() != "8354") {
+                            editSeatRoomError = "Invalid 4-digit passcode! Nothing was changed."
+                            return@Button
+                        }
                         isSavingSeatRoom = true
                         editSeatRoomError = null
                         scope.launch {
-                            val result = supabaseRepo.updateSeatAndRoom(
+                            val result = supabaseRepo.updatePilgrimDetails(
                                 passId = targetPass.id,
                                 registrationNumber = targetPass.registrationNumber,
+                                fullName = editNameInput,
+                                phoneNumber = editPhoneInput,
+                                gender = editGenderInput,
                                 seatNumber = editSeatInput,
-                                roomNumber = editRoomInput
+                                roomNumber = editRoomInput,
+                                agreedFee = previewAgreed,
+                                paidAmount = previewPaid
                             )
                             isSavingSeatRoom = false
                             result.onSuccess { updated ->
@@ -941,16 +1061,27 @@ fun ScannerAppScreen() {
                                         .filter { it.isNotBlank() }
                                         .joinToString(" - ")
                                     scanOutcome = curOutcome.copy(
+                                        record = curOutcome.record.copy(
+                                            fullName = updated.fullName,
+                                            phone = updated.phoneNumber
+                                        ),
                                         passData = curOutcome.passData.copy(
+                                            fullName = updated.fullName,
+                                            phone = updated.phoneNumber,
+                                            gender = updated.gender,
                                             seatInfo = mergedSeat,
-                                            roomNumber = updated.roomNumber
+                                            roomNumber = updated.roomNumber,
+                                            agreedFee = updated.agreedFee,
+                                            paidAmount = updated.paidAmount,
+                                            dueAmount = updated.dueAmount,
+                                            status = updated.status.uppercase()
                                         )
                                     )
                                 }
                                 editingPass = null
                                 Toast.makeText(
                                     context,
-                                    "Updated Seat & Room for ${updated.fullName}",
+                                    "Updated details for ${updated.fullName}",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }.onFailure { err ->
@@ -1529,7 +1660,7 @@ private fun ScannedOutcomeView(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "Edit Seat No / Room No",
+                                    text = "Edit Pilgrim Details",
                                     color = OrangePrimary,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
