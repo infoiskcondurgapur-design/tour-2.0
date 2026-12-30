@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.widget.Toast
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DinnerDining
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.FreeBreakfast
@@ -60,6 +62,7 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -73,6 +76,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -182,6 +186,19 @@ fun ScannerAppScreen() {
     val todayKey = remember { checkInRepo.todayDateKey() }
     val todayRecords = remember(records, todayKey) {
         records.filter { it.dateKey == todayKey }
+    }
+
+    var editingPass by remember { mutableStateOf<RegisteredPass?>(null) }
+    var editSeatInput by remember { mutableStateOf("") }
+    var editRoomInput by remember { mutableStateOf("") }
+    var isSavingSeatRoom by remember { mutableStateOf(false) }
+    var editSeatRoomError by remember { mutableStateOf<String?>(null) }
+
+    val openSeatRoomEditor: (RegisteredPass) -> Unit = { pass ->
+        editingPass = pass
+        editSeatInput = pass.seatNumber
+        editRoomInput = pass.roomNumber
+        editSeatRoomError = null
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -481,6 +498,7 @@ fun ScannerAppScreen() {
                                 isAdmin = isAdmin,
                                 registeredPasses = registeredPasses,
                                 onCallPhone = dialPhone,
+                                onEditSeatRoom = if (isAdmin) openSeatRoomEditor else null,
                                 onUndo = {
                                     if (!outcome.alreadyTaken) {
                                         records = checkInRepo.undoRecord(outcome.record.id)
@@ -597,7 +615,8 @@ fun ScannerAppScreen() {
                             rejectedQrMessage = null
                             selectedTab = 0
                         },
-                        onCallPhone = dialPhone
+                        onCallPhone = dialPhone,
+                        onEditSeatRoom = if (isAdmin) openSeatRoomEditor else null
                     )
                 }
                 2 -> {
@@ -703,7 +722,8 @@ fun ScannerAppScreen() {
                             rejectedQrMessage = null
                             selectedTab = 0
                         },
-                        onCallPhone = dialPhone
+                        onCallPhone = dialPhone,
+                        onEditSeatRoom = if (isAdmin) openSeatRoomEditor else null
                     )
                 }
                 else -> {
@@ -718,6 +738,128 @@ fun ScannerAppScreen() {
                 }
             }
         }
+    }
+
+    val targetPass = editingPass
+    if (targetPass != null) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSavingSeatRoom) editingPass = null
+            },
+            containerColor = WhitePure,
+            title = {
+                Column {
+                    Text(
+                        text = "Edit Seat & Room No",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        color = SlateInk
+                    )
+                    Text(
+                        text = "${targetPass.fullName} (#${targetPass.registrationNumber})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OrangeDeep
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = editSeatInput,
+                        onValueChange = { editSeatInput = it.uppercase() },
+                        label = { Text("Seat / Berth No") },
+                        placeholder = { Text("e.g. 1A, S3-45, B2-12") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editRoomInput,
+                        onValueChange = { editRoomInput = it.uppercase() },
+                        label = { Text("Room No (Hotel / Ashram)") },
+                        placeholder = { Text("e.g. 101, A-204") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (editSeatRoomError != null) {
+                        Text(
+                            text = editSeatRoomError!!,
+                            color = RoseEmergency,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isSavingSeatRoom,
+                    colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
+                    onClick = {
+                        isSavingSeatRoom = true
+                        editSeatRoomError = null
+                        scope.launch {
+                            val result = supabaseRepo.updateSeatAndRoom(
+                                passId = targetPass.id,
+                                registrationNumber = targetPass.registrationNumber,
+                                seatNumber = editSeatInput,
+                                roomNumber = editRoomInput
+                            )
+                            isSavingSeatRoom = false
+                            result.onSuccess { updated ->
+                                registeredPasses = registeredPasses.map { existing ->
+                                    if (existing.id == updated.id ||
+                                        SupabaseRepository.normalizePassNumber(existing.registrationNumber) ==
+                                        SupabaseRepository.normalizePassNumber(updated.registrationNumber)
+                                    ) updated else existing
+                                }
+                                val curOutcome = scanOutcome
+                                if (curOutcome != null &&
+                                    SupabaseRepository.normalizePassNumber(curOutcome.record.passNumber) ==
+                                    SupabaseRepository.normalizePassNumber(updated.registrationNumber)
+                                ) {
+                                    val mergedSeat = listOf(updated.vehicleName, updated.seatNumber)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" - ")
+                                    scanOutcome = curOutcome.copy(
+                                        passData = curOutcome.passData.copy(
+                                            seatInfo = mergedSeat,
+                                            roomNumber = updated.roomNumber
+                                        )
+                                    )
+                                }
+                                editingPass = null
+                                Toast.makeText(
+                                    context,
+                                    "Updated Seat & Room for ${updated.fullName}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                editSeatRoomError = err.localizedMessage ?: "Failed to update database"
+                            }
+                        }
+                    }
+                ) {
+                    if (isSavingSeatRoom) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = WhitePure,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (isSavingSeatRoom) "Saving..." else "Save", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isSavingSeatRoom,
+                    onClick = { editingPass = null }
+                ) {
+                    Text("Cancel", color = SlateMuted, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 }
 
@@ -994,6 +1136,7 @@ private fun ScannedOutcomeView(
     isAdmin: Boolean,
     registeredPasses: List<RegisteredPass>,
     onCallPhone: (String) -> Unit,
+    onEditSeatRoom: ((RegisteredPass) -> Unit)? = null,
     onUndo: () -> Unit,
     onScanNext: () -> Unit
 ) {
@@ -1229,6 +1372,49 @@ private fun ScannedOutcomeView(
                             roomNo.ifEmpty { "Not Assigned" },
                             highlight = roomNo.isNotEmpty()
                         )
+
+                        if (onEditSeatRoom != null) {
+                            val currentPassNorm = SupabaseRepository.normalizePassNumber(record.passNumber)
+                            val matchedRegistered = registeredPasses.firstOrNull {
+                                SupabaseRepository.normalizePassNumber(it.registrationNumber) == currentPassNorm
+                            } ?: RegisteredPass(
+                                id = "",
+                                registrationNumber = record.passNumber,
+                                fullName = record.fullName,
+                                tourName = record.tourName,
+                                phoneNumber = record.phone,
+                                leaderName = record.leaderName,
+                                seatNumber = outcome.passData.seatInfo,
+                                vehicleName = "",
+                                status = outcome.passData.status,
+                                agreedFee = outcome.passData.agreedFee,
+                                paidAmount = outcome.passData.paidAmount,
+                                dueAmount = outcome.passData.dueAmount,
+                                gender = outcome.passData.gender,
+                                seatType = outcome.passData.travelClass,
+                                roomNumber = outcome.passData.roomNumber
+                            )
+                            OutlinedButton(
+                                onClick = { onEditSeatRoom(matchedRegistered) },
+                                border = BorderStroke(1.dp, OrangePrimary),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Edit Seat or Room",
+                                    tint = OrangePrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Edit Seat No / Room No",
+                                    color = OrangePrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
 
                         if (roomNo.isNotEmpty()) {
                             val currentPassNorm = SupabaseRepository.normalizePassNumber(record.passNumber)
@@ -1569,7 +1755,8 @@ private fun RecordsHistoryView(
     onClearAll: () -> Unit,
     onSelectRecord: (CheckInRecord) -> Unit,
     onSelectPendingPass: (RegisteredPass, CheckInSession) -> Unit,
-    onCallPhone: (String) -> Unit
+    onCallPhone: (String) -> Unit,
+    onEditSeatRoom: ((RegisteredPass) -> Unit)? = null
 ) {
     var showPendingTab by remember(initialPendingTab) { mutableStateOf(initialPendingTab) }
     val pendingSession = sessionFilter ?: activeSession
@@ -1844,6 +2031,15 @@ private fun RecordsHistoryView(
                                             color = SlateMuted,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (isAdmin && onEditSeatRoom != null) {
+                                    IconButton(onClick = { onEditSeatRoom(pass) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = "Edit Seat / Room",
+                                            tint = OrangeDeep
                                         )
                                     }
                                 }

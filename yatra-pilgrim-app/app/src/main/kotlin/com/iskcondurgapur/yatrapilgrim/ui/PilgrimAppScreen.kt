@@ -27,15 +27,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bed
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Train
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,6 +56,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -110,7 +120,9 @@ fun PilgrimAppScreen() {
     var passes by remember { mutableStateOf(repo.loadCachedPasses()) }
     var tours by remember { mutableStateOf(repo.loadCachedTours()) }
     var selectedPassIndex by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var isFromCache by remember { mutableStateOf(false) }
 
     var mobileInput by remember { mutableStateOf(savedMobile ?: "") }
     var birthYearInput by remember { mutableStateOf(savedBirthYear ?: "") }
@@ -132,6 +144,7 @@ fun PilgrimAppScreen() {
                 is PilgrimLookupResult.Success -> {
                     passes = res.passes
                     tours = res.tours
+                    isFromCache = res.fromCache
                     savedMobile = repo.getSavedMobile()
                     savedBirthYear = repo.getSavedBirthYear()
                     selectedPassIndex = 0
@@ -154,6 +167,7 @@ fun PilgrimAppScreen() {
                 is PilgrimLookupResult.Success -> {
                     passes = res.passes
                     tours = res.tours
+                    isFromCache = res.fromCache
                 }
                 else -> {}
             }
@@ -193,7 +207,7 @@ fun PilgrimAppScreen() {
                 ),
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("BhaktiYatra", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                        Text("Yatra Pilgrim Pass", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
                             text = "ISKCON Durgapur • Pilgrim Portal",
                             fontSize = 11.sp,
@@ -212,6 +226,7 @@ fun PilgrimAppScreen() {
                                         is PilgrimLookupResult.Success -> {
                                             passes = res.passes
                                             tours = res.tours
+                                            isFromCache = res.fromCache
                                         }
                                         else -> {}
                                     }
@@ -238,11 +253,58 @@ fun PilgrimAppScreen() {
                         mobileInput = ""
                         birthYearInput = ""
                         errorMessage = null
+                        selectedTab = 0
                     }) {
                         Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "Logout", tint = WhitePure)
                     }
                 }
             )
+        },
+        bottomBar = {
+            NavigationBar(
+                containerColor = WhitePure,
+                tonalElevation = 2.dp
+            ) {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Rounded.Badge, contentDescription = "Pass") },
+                    label = { Text("My Pass", fontWeight = FontWeight.Bold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = OrangePrimary,
+                        selectedTextColor = OrangePrimary,
+                        indicatorColor = OrangeContainer,
+                        unselectedIconColor = SlateMuted,
+                        unselectedTextColor = SlateMuted
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Rounded.Schedule, contentDescription = "Schedule") },
+                    label = { Text("Schedule", fontWeight = FontWeight.Bold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = OrangePrimary,
+                        selectedTextColor = OrangePrimary,
+                        indicatorColor = OrangeContainer,
+                        unselectedIconColor = SlateMuted,
+                        unselectedTextColor = SlateMuted
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Rounded.SupportAgent, contentDescription = "Helpline") },
+                    label = { Text("Helpline", fontWeight = FontWeight.Bold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = OrangePrimary,
+                        selectedTextColor = OrangePrimary,
+                        indicatorColor = OrangeContainer,
+                        unselectedIconColor = SlateMuted,
+                        unselectedTextColor = SlateMuted
+                    )
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -253,6 +315,32 @@ fun PilgrimAppScreen() {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Synced / Offline Availability Badge
+            Surface(
+                color = EmeraldSoft,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, EmeraldVerified.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudDone,
+                        contentDescription = null,
+                        tint = EmeraldVerified,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = if (isFromCache) "Offline Mode • Cached Pass" else "Available Offline • Synced",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldVerified
+                    )
+                }
+            }
+
             if (passes.size > 1) {
                 Row(
                     modifier = Modifier
@@ -264,264 +352,332 @@ fun PilgrimAppScreen() {
                         FilterChip(
                             selected = idx == selectedPassIndex,
                             onClick = { selectedPassIndex = idx },
-                            label = { Text("${p.fullName} (#${p.registrationNumber})", fontSize = 12.sp) },
+                            label = { Text("${p.fullName} (#${p.registrationNumber})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = OrangePrimary,
-                                selectedLabelColor = WhitePure
+                                selectedLabelColor = WhitePure,
+                                containerColor = WhitePure,
+                                labelColor = OrangeDeep
                             )
                         )
                     }
                 }
             }
 
-            // Profile Header Card
-            val photoBmp = remember(activePass.photoUrl) {
-                PilgrimRepository.decodePhotoBitmap(activePass.photoUrl)
-            }
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = WhitePure),
-                border = BorderStroke(1.5.dp, OrangeBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(OrangePrimary)
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            when (selectedTab) {
+                0 -> {
+                    // TAB 0: DIGITAL PASS & QUICK SEAT/ROOM SUMMARY
+                    val photoBmp = remember(activePass.photoUrl) {
+                        PilgrimRepository.decodePhotoBitmap(activePass.photoUrl)
+                    }
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = WhitePure),
+                        border = BorderStroke(1.5.dp, OrangeBorder),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = WhitePure.copy(alpha = 0.22f),
-                            border = BorderStroke(2.dp, WhitePure),
-                            modifier = Modifier.size(62.dp)
-                        ) {
-                            if (photoBmp != null) {
-                                Image(
-                                    bitmap = photoBmp.asImageBitmap(),
-                                    contentDescription = "Photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = WhitePure, modifier = Modifier.size(34.dp))
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(OrangePrimary)
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = WhitePure.copy(alpha = 0.22f),
+                                    border = BorderStroke(2.dp, WhitePure),
+                                    modifier = Modifier.size(62.dp)
+                                ) {
+                                    if (photoBmp != null) {
+                                        Image(
+                                            bitmap = photoBmp.asImageBitmap(),
+                                            contentDescription = "Photo",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                            Icon(Icons.Rounded.Person, contentDescription = null, tint = WhitePure, modifier = Modifier.size(34.dp))
+                                        }
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            activePass.fullName,
+                                            fontSize = 19.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = WhitePure,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.Verified,
+                                            contentDescription = "Verified",
+                                            tint = WhitePure,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Text(activePass.tourName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = WhitePure.copy(alpha = 0.92f))
+                                }
+                                Surface(color = WhitePure.copy(alpha = 0.22f), shape = RoundedCornerShape(8.dp)) {
+                                    Text(
+                                        text = "#${activePass.registrationNumber}",
+                                        color = WhitePure,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                InfoRow("Registered Mobile", activePass.phoneNumber)
+                                if (activePass.gender.isNotBlank()) {
+                                    InfoRow("Gender / Age", "${activePass.gender}${activePass.age?.let { " • $it yrs" } ?: ""}")
+                                }
+                                if (activePass.leaderName.isNotBlank()) {
+                                    InfoRow("Group Leader", activePass.leaderName)
                                 }
                             }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(activePass.fullName, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = WhitePure)
-                            Text(activePass.tourName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = WhitePure.copy(alpha = 0.92f))
-                        }
-                        Surface(color = WhitePure.copy(alpha = 0.22f), shape = RoundedCornerShape(8.dp)) {
-                            Text(
-                                text = "#${activePass.registrationNumber}",
-                                color = WhitePure,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
                     }
 
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        InfoRow("Registered Mobile", activePass.phoneNumber)
-                        if (activePass.gender.isNotBlank()) {
-                            InfoRow("Gender / Age", "${activePass.gender}${activePass.age?.let { " • $it yrs" } ?: ""}")
-                        }
-                        if (activePass.leaderName.isNotBlank()) {
-                            InfoRow("Group Leader", activePass.leaderName)
-                        }
-                    }
-                }
-            }
-
-            // Room & Seat Allocation Card
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = WhitePure),
-                border = BorderStroke(1.dp, SlateLightBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "ROOM & TRAVEL DETAILS",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = OrangeDeep
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    // Quick Seat & Room Allocation Highlights
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = WhitePure),
+                        border = BorderStroke(1.dp, SlateLightBorder),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        HighlightBox(
-                            icon = Icons.Rounded.Bed,
-                            label = "Room No",
-                            value = activePass.roomNumber.ifBlank { "Not Assigned" },
-                            assigned = activePass.roomNumber.isNotBlank(),
-                            modifier = Modifier.weight(1f)
-                        )
-                        val seatLabel = listOf(activePass.vehicleName, activePass.seatNumber)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" - ")
-                        HighlightBox(
-                            icon = Icons.Rounded.AirlineSeatReclineNormal,
-                            label = "Seat / Berth No",
-                            value = seatLabel.ifBlank { "Not Assigned" },
-                            assigned = seatLabel.isNotBlank(),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    InfoRow(
-                        "Seat Type",
-                        activePass.seatType.takeIf { it.isNotBlank() && it != "None" } ?: "Not Assigned"
-                    )
-                    if (activePass.pnrNumber.isNotBlank()) {
-                        InfoRow("PNR Number", activePass.pnrNumber)
-                    }
-                    if (activePass.boardingStation.isNotBlank()) {
-                        InfoRow("Boarding Station", activePass.boardingStation)
-                    }
-                }
-            }
-
-            // Payment Status Card
-            val totalAmt = activePass.agreedFee.toInt()
-            val paidAmt = activePass.paidAmount.toInt()
-            val dueAmt = activePass.dueAmount.toInt()
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = WhitePure),
-                border = BorderStroke(1.5.dp, if (dueAmt > 0) RoseEmergency.copy(alpha = 0.5f) else EmeraldVerified.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Rounded.Payments, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
-                            Text("PAYMENT STATUS", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = SlateMuted)
-                        }
-                        Surface(
-                            color = if (dueAmt == 0 && totalAmt > 0) EmeraldSoft else RoseSoft,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = if (dueAmt == 0 && totalAmt > 0) "PAID IN FULL" else "DUE: ₹$dueAmt",
+                                text = "SEAT & ROOM ALLOCATION",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (dueAmt == 0 && totalAmt > 0) EmeraldVerified else RoseEmergency,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                color = OrangeDeep
                             )
-                        }
-                    }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text("Total Fee", fontSize = 11.sp, color = SlateMuted)
-                            Text("₹$totalAmt", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = SlateInk)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Paid", fontSize = 11.sp, color = SlateMuted)
-                            Text("₹$paidAmt", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = EmeraldVerified)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Balance Due", fontSize = 11.sp, color = SlateMuted)
-                            Text(
-                                "₹$dueAmt",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (dueAmt > 0) RoseEmergency else SlateMuted
-                            )
-                        }
-                    }
-
-                    if (dueAmt > 0) {
-                        Surface(color = RoseSoft, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "আপনার ₹$dueAmt বকেয়া রয়েছে। পেমেন্ট বা তথ্যের জন্য নিচের হেল্পলাইন নম্বরে যোগাযোগ করুন।",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = RoseEmergency,
-                                modifier = Modifier.padding(10.dp)
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                val seatLabel = listOf(activePass.vehicleName, activePass.seatNumber)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" - ")
+                                HighlightBox(
+                                    icon = Icons.Rounded.AirlineSeatReclineNormal,
+                                    label = "Seat / Berth No",
+                                    value = seatLabel.ifBlank { "Not Assigned" },
+                                    assigned = seatLabel.isNotBlank(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                HighlightBox(
+                                    icon = Icons.Rounded.Bed,
+                                    label = "Room No",
+                                    value = activePass.roomNumber.ifBlank { "Not Assigned" },
+                                    assigned = activePass.roomNumber.isNotBlank(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Tour Information Card (if available)
-            if (activeTour != null || activePass.notes.isNotBlank()) {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = WhitePure),
-                    border = BorderStroke(1.dp, SlateLightBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Rounded.Info, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
-                            Text("YATRA INFORMATION", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = OrangeDeep)
-                        }
-                        if (activeTour != null) {
-                            if (activeTour.destination.isNotBlank()) InfoRow("Destination", activeTour.destination)
-                            if (activeTour.startDate.isNotBlank()) {
-                                InfoRow("Yatra Dates", "${activeTour.startDate} to ${activeTour.endDate}")
+                1 -> {
+                    // TAB 1: TOUR SCHEDULE, JOURNEY & PAYMENT SUMMARY
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = WhitePure),
+                        border = BorderStroke(1.dp, OrangeBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Train, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
+                                Text("TOUR SCHEDULE & BOARDING", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = OrangeDeep)
                             }
-                            if (activeTour.trainNumber.isNotBlank() || activeTour.trainName.isNotBlank()) {
-                                InfoRow("Train", "${activeTour.trainNumber} ${activeTour.trainName}".trim())
+                            InfoRow("Tour", activePass.tourName)
+                            if (activeTour != null) {
+                                if (activeTour.destination.isNotBlank()) InfoRow("Destination", activeTour.destination)
+                                if (activeTour.startDate.isNotBlank()) {
+                                    InfoRow("Yatra Dates", "${activeTour.startDate} to ${activeTour.endDate}")
+                                }
+                                if (activeTour.trainNumber.isNotBlank() || activeTour.trainName.isNotBlank()) {
+                                    InfoRow("Train", "${activeTour.trainNumber} ${activeTour.trainName}".trim())
+                                }
                             }
-                            if (activeTour.notes.isNotBlank()) {
-                                HorizontalDivider(color = SlateLightBorder)
-                                Text(activeTour.notes, fontSize = 12.sp, color = SlateInk)
+                            if (activePass.boardingStation.isNotBlank()) {
+                                InfoRow("Boarding Station", activePass.boardingStation)
                             }
-                        }
-                        if (activePass.notes.isNotBlank()) {
-                            HorizontalDivider(color = SlateLightBorder)
-                            Text("Note: ${activePass.notes}", fontSize = 12.sp, color = SlateInk)
+                            InfoRow(
+                                "Seat Type",
+                                activePass.seatType.takeIf { it.isNotBlank() && it != "None" } ?: "Not Assigned"
+                            )
+                            if (activePass.pnrNumber.isNotBlank()) {
+                                InfoRow("PNR Number", activePass.pnrNumber)
+                            }
                         }
                     }
-                }
-            }
 
-            // Contact Helpline Card (Tap to Call)
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = WhitePure),
-                border = BorderStroke(1.dp, OrangeBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "CONTACT YATRA HELPLINE (ক্লিক করে কল করুন)",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = OrangeDeep
-                    )
-                    PilgrimRepository.HELPLINE_NUMBERS.forEach { (label, number) ->
-                        OutlinedButton(
-                            onClick = { dialPhone(number) },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, OrangeBorder),
+                    // Payment Status Card
+                    val totalAmt = activePass.agreedFee.toInt()
+                    val paidAmt = activePass.paidAmount.toInt()
+                    val dueAmt = activePass.dueAmount.toInt()
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = WhitePure),
+                        border = BorderStroke(1.5.dp, if (dueAmt > 0) RoseEmergency.copy(alpha = 0.5f) else EmeraldVerified.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Rounded.Payments, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
+                                    Text("PAYMENT STATUS", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = SlateMuted)
+                                }
+                                Surface(
+                                    color = if (dueAmt == 0 && totalAmt > 0) EmeraldSoft else RoseSoft,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = if (dueAmt == 0 && totalAmt > 0) "PAID IN FULL" else "DUE: ₹$dueAmt",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (dueAmt == 0 && totalAmt > 0) EmeraldVerified else RoseEmergency,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text("Total Fee", fontSize = 11.sp, color = SlateMuted)
+                                    Text("₹$totalAmt", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = SlateInk)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("Paid", fontSize = 11.sp, color = SlateMuted)
+                                    Text("₹$paidAmt", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = EmeraldVerified)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Balance Due", fontSize = 11.sp, color = SlateMuted)
+                                    Text(
+                                        "₹$dueAmt",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (dueAmt > 0) RoseEmergency else SlateMuted
+                                    )
+                                }
+                            }
+
+                            if (dueAmt > 0) {
+                                Surface(color = RoseSoft, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "আপনার ₹$dueAmt বকেয়া রয়েছে। পেমেন্ট বা তথ্যের জন্য Helpline ট্যাবে যোগাযোগ করুন।",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = RoseEmergency,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if ((activeTour?.notes?.isNotBlank() == true) || activePass.notes.isNotBlank()) {
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = WhitePure),
+                            border = BorderStroke(1.dp, SlateLightBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Rounded.Call, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Rounded.Info, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
+                                    Text("YATRA NOTES", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = OrangeDeep)
+                                }
+                                if (activeTour != null && activeTour.notes.isNotBlank()) {
+                                    Text(activeTour.notes, fontSize = 12.sp, color = SlateInk)
+                                }
+                                if (activePass.notes.isNotBlank()) {
+                                    Text("Note: ${activePass.notes}", fontSize = 12.sp, color = SlateInk)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    // TAB 2: 24x7 HELPLINE & GUIDELINES
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = WhitePure),
+                        border = BorderStroke(1.5.dp, OrangeBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "$label: $number",
-                                fontWeight = FontWeight.Bold,
-                                color = SlateInk,
-                                fontSize = 13.sp
+                                text = "24x7 YATRA HELPLINE (ক্লিক করে কল করুন)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = OrangeDeep
                             )
+                            PilgrimRepository.HELPLINE_NUMBERS.forEach { (label, number) ->
+                                OutlinedButton(
+                                    onClick = { dialPhone(number) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, OrangeBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Rounded.Call, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "$label: $number",
+                                        fontWeight = FontWeight.Bold,
+                                        color = SlateInk,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                            if (activePass.leaderName.isNotBlank()) {
+                                HorizontalDivider(color = SlateLightBorder)
+                                InfoRow("Your Group Leader", activePass.leaderName)
+                            }
+                        }
+                    }
+
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = WhitePure),
+                        border = BorderStroke(1.dp, SlateLightBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.DirectionsBus, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(18.dp))
+                                Text("IMPORTANT YATRA GUIDELINES", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = OrangeDeep)
+                            }
+                            listOf(
+                                "Carry Original Govt Photo ID (Aadhaar / Voter ID) during train & hotel check-in.",
+                                "Keep your Luggage Tagged with your Reg No & Emergency Phone.",
+                                "Reach the boarding station or temple gate at least 30 minutes before departure.",
+                                "Follow group leader announcements for prasadam & darshan timings."
+                            ).forEach { tip ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldVerified, modifier = Modifier.size(15.dp).padding(top = 2.dp))
+                                    Text(tip, fontSize = 12.sp, color = SlateInk)
+                                }
+                            }
                         }
                     }
                 }
@@ -566,9 +722,9 @@ private fun PilgrimLoginScreen(
             )
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("BhaktiYatra", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = SlateInk)
+                Text("ISKCON Durgapur Yatra", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = SlateInk)
                 Text(
-                    "ISKCON DURGAPUR • PILGRIM PORTAL",
+                    "ACCESS YOUR DIGITAL YATRA PASS",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = OrangeDeep,
@@ -657,7 +813,7 @@ private fun PilgrimLoginScreen(
                         } else {
                             Icon(Icons.Rounded.CheckCircle, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("View My Details", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            Text("View My Yatra Pass", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                         }
                     }
                 }

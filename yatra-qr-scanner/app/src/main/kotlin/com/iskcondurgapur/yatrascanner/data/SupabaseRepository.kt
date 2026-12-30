@@ -430,9 +430,84 @@ class SupabaseRepository(context: Context) {
         }
     }
 
-    private fun httpPost(urlStr: String, jsonBody: String): String {
+    suspend fun updateSeatAndRoom(
+        passId: String,
+        registrationNumber: String,
+        seatNumber: String,
+        roomNumber: String
+    ): Result<RegisteredPass> = withContext(Dispatchers.IO) {
+        try {
+            val cleanSeat = seatNumber.trim().uppercase(Locale.US)
+            val cleanRoom = roomNumber.trim().uppercase(Locale.US)
+            val nowMillis = System.currentTimeMillis()
+            val updatedAtIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }.format(Date(nowMillis))
+
+            val filterQuery = if (passId.isNotBlank()) {
+                "id=eq.${java.net.URLEncoder.encode(passId, "UTF-8")}"
+            } else {
+                "registration_number=eq.${java.net.URLEncoder.encode(registrationNumber.trim(), "UTF-8")}"
+            }
+
+            // Read existing notes so we preserve Photo, Aadhaar, Leader, etc. while updating [Room: ...]
+            val existingRaw = httpGet("$SUPABASE_URL/rest/v1/tour_registrations?$filterQuery&select=id,notes")
+            val existingArr = JSONArray(existingRaw)
+            val existingObj = existingArr.optJSONObject(0)
+                ?: return@withContext Result.failure(IllegalStateException("Pilgrim record not found in database."))
+            val resolvedId = existingObj.optString("id", passId)
+            val existingNotes = existingObj.optString("notes").takeUnless { it == "null" } ?: ""
+
+            val strippedNotes = existingNotes
+                .replace(Regex("(?:^|\\s*\\|\\s*)\\[Room:\\s*[^\\]]+\\]", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("^\\s*\\|\\s*|\\s*\\|\\s*$"), "")
+                .trim()
+
+            val updatedNotes = buildList {
+                if (strippedNotes.isNotEmpty()) add(strippedNotes)
+                if (cleanRoom.isNotEmpty()) add("[Room: $cleanRoom]")
+            }.joinToString(" | ")
+
+            val patchPayload = JSONObject().apply {
+                put("seat_number", cleanSeat.ifEmpty { JSONObject.NULL })
+                put("notes", updatedNotes.ifEmpty { JSONObject.NULL })
+                put("updated_at", updatedAtIso)
+            }
+
+            val patchFilter = "id=eq.${java.net.URLEncoder.encode(resolvedId, "UTF-8")}"
+            val responseBody = httpPatch(
+                "$SUPABASE_URL/rest/v1/tour_registrations?$patchFilter",
+                patchPayload.toString()
+            )
+            val updated = parseRegistrationsJson(responseBody).firstOrNull()
+                ?: return@withContext Result.failure(IllegalStateException("Empty response from database."))
+
+            // Update local cache
+            val cached = loadCachedRegistrations().toMutableList()
+            val idx = cached.indexOfFirst {
+                it.id == updated.id ||
+                    normalizePassNumber(it.registrationNumber) == normalizePassNumber(updated.registrationNumber)
+            }
+            if (idx >= 0) {
+                cached[idx] = updated
+                // Re-save raw JSON isn't strictly required if we refresh, or update via sync; keep response merged
+            }
+
+            Result.success(updated)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun httpPost(urlStr: String, jsonBody: String): String =
+        executeJsonWrite("POST", urlStr, jsonBody)
+
+    private fun httpPatch(urlStr: String, jsonBody: String): String =
+        executeJsonWrite("PATCH", urlStr, jsonBody)
+
+    private fun executeJsonWrite(method: String, urlStr: String, jsonBody: String): String {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
+            requestMethod = method
             doOutput = true
             connectTimeout = 12000
             readTimeout = 12000
