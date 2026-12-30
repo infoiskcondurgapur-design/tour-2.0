@@ -11,7 +11,8 @@ import {
   Receipt,
   Globe,
   QrCode,
-  Luggage
+  Luggage,
+  Download
 } from 'lucide-react';
 import { ThemeToggle } from '../context/ThemeContext';
 
@@ -213,6 +214,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </button>
         )}
+
+        <div className="pt-2 mt-2 border-t border-slate-800/80 space-y-1">
+          {!collapsed && (
+            <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Android Apps (.apk)
+            </div>
+          )}
+          <a
+            href="/downloads/Yatra-Pilgrim-App-v1.0.apk"
+            download="Yatra-Pilgrim-App-v1.0.apk"
+            title={collapsed ? 'Download Pilgrim App (.apk)' : undefined}
+            className="w-full flex items-center gap-3.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 text-slate-300 hover:text-white hover:bg-emerald-500/15 border border-transparent hover:border-emerald-500/30"
+          >
+            <Download className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+            {!collapsed && (
+              <div className="flex-1 flex items-center justify-between text-left">
+                <span>Pilgrim App</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-emerald-500/20 text-emerald-300">
+                  APK
+                </span>
+              </div>
+            )}
+          </a>
+          <a
+            href="/downloads/Yatra-Admin-Scanner-v1.9.apk"
+            download="Yatra-Admin-Scanner-v1.9.apk"
+            title={collapsed ? 'Download Admin Scanner (.apk)' : undefined}
+            className="w-full flex items-center gap-3.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 text-slate-300 hover:text-white hover:bg-sky-500/15 border border-transparent hover:border-sky-500/30"
+          >
+            <Download className="w-4 h-4 flex-shrink-0 text-sky-400" />
+            {!collapsed && (
+              <div className="flex-1 flex items-center justify-between text-left">
+                <span>Admin Scanner</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-sky-500/20 text-sky-300">
+                  APK
+                </span>
+              </div>
+            )}
+          </a>
+        </div>
       </div>
 
       {/* Theme Toggle in Sidebar */}
