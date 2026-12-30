@@ -3,15 +3,21 @@ package com.iskcondurgapur.yatrapilgrim.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.util.Base64
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 
 data class PilgrimPass(
     val id: String,
@@ -171,6 +177,10 @@ class PilgrimRepository(context: Context) {
 
                 val leader = obj.optString("leader_name").takeUnless { it == "null" }.orEmpty()
                     .ifEmpty { extractTag("Leader") }
+                    .ifEmpty {
+                        Regex("Leader(?:'s)?(?:\\s*Name)?:\\s*([^|,\\n\\]]+)", RegexOption.IGNORE_CASE)
+                            .find(notesStr)?.groupValues?.getOrNull(1)?.trim() ?: ""
+                    }
                 val seatType = obj.optString("seat_type").takeUnless { it == "null" }.orEmpty()
                     .ifEmpty { extractTag("SeatType") }
                 val pnr = obj.optString("pnr_number").takeUnless { it == "null" }.orEmpty()
@@ -290,6 +300,70 @@ class PilgrimRepository(context: Context) {
                 val b64 = if (trimmed.contains(",")) trimmed.substringAfter(",") else trimmed
                 val bytes = Base64.decode(b64, Base64.DEFAULT)
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun buildEncryptedQrPayload(pass: PilgrimPass, tour: TourDetails?): String {
+            val compact = JSONObject().apply {
+                put("p", pass.registrationNumber)
+                put("n", pass.fullName)
+                put("t", pass.tourName)
+                put("ph", pass.phoneNumber)
+                put("em", "+919563786224 / +919434551909")
+                put("st", pass.status.ifBlank { "unpaid" }.uppercase())
+                if (pass.vehicleName.isNotBlank() || pass.seatNumber.isNotBlank()) {
+                    val coach = pass.vehicleName.ifBlank { "Unassigned" }
+                    put("s", if (pass.seatNumber.isNotBlank()) "$coach - ${pass.seatNumber}" else coach)
+                }
+                if (pass.seatType.isNotBlank() && pass.seatType != "None") put("c", pass.seatType)
+                if (tour != null && (tour.trainNumber.isNotBlank() || tour.trainName.isNotBlank())) {
+                    put("tr", listOf(tour.trainNumber, tour.trainName).filter { it.isNotBlank() }.joinToString(" "))
+                }
+                if (pass.pnrNumber.isNotBlank()) put("pnr", pass.pnrNumber)
+                if (pass.boardingStation.isNotBlank()) put("b", pass.boardingStation)
+                if (pass.leaderName.isNotBlank()) put("l", pass.leaderName)
+            }
+            val plainBytes = compact.toString().toByteArray(Charsets.UTF_8)
+            val md = MessageDigest.getInstance("SHA-256")
+            val nonce = md.digest("${pass.id}:${pass.registrationNumber}".toByteArray(Charsets.UTF_8)).copyOfRange(0, 4)
+            val nonceHex = nonce.joinToString("") { "%02x".format(it) }
+            val secret = "ISKCON-DGP-YATRA-2026-PASS-KEY"
+
+            val cipher = ByteArray(plainBytes.size)
+            var offset = 0
+            while (offset < plainBytes.size) {
+                val blockIdx = offset / 32
+                val keystream = md.digest("$secret:$nonceHex:$blockIdx".toByteArray(Charsets.UTF_8))
+                val len = minOf(32, plainBytes.size - offset)
+                for (i in 0 until len) {
+                    cipher[offset + i] = (plainBytes[offset + i].toInt() xor keystream[i].toInt()).toByte()
+                }
+                offset += 32
+            }
+            val cipherHex = cipher.joinToString("") { "%02x".format(it) }
+            val tag = md.digest("$secret:$nonceHex:TAG:$cipherHex".toByteArray(Charsets.UTF_8)).copyOfRange(0, 4)
+            val combined = ByteArray(4 + cipher.size + 4)
+            System.arraycopy(nonce, 0, combined, 0, 4)
+            System.arraycopy(cipher, 0, combined, 4, cipher.size)
+            System.arraycopy(tag, 0, combined, 4 + cipher.size, 4)
+            val b64 = Base64.encodeToString(combined, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+            return "IDY1.$b64"
+        }
+
+        fun generateQrBitmap(pass: PilgrimPass, tour: TourDetails?, sizePx: Int = 512): Bitmap? {
+            return try {
+                val payload = buildEncryptedQrPayload(pass, tour)
+                val hints = mapOf(EncodeHintType.MARGIN to 1)
+                val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
+                val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565)
+                for (x in 0 until sizePx) {
+                    for (y in 0 until sizePx) {
+                        bmp.setPixel(x, y, if (matrix[x, y]) Color.parseColor("#0F172A") else Color.WHITE)
+                    }
+                }
+                bmp
             } catch (_: Exception) {
                 null
             }

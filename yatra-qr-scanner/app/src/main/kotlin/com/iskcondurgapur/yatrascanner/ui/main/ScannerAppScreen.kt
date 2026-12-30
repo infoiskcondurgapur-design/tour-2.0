@@ -8,6 +8,7 @@ import android.widget.Toast
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
+import android.speech.tts.TextToSpeech
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -42,8 +43,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
+import androidx.compose.material.icons.rounded.Bed
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -52,15 +56,18 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.FreeBreakfast
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.LunchDining
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -86,6 +93,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -145,6 +153,23 @@ import java.util.Locale
 @Composable
 fun ScannerAppScreen() {
     val context = LocalContext.current
+    var ttsReady by remember { mutableStateOf(false) }
+    val tts = remember(context) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engine?.language = Locale.US
+                ttsReady = true
+            }
+        }
+        engine
+    }
+    DisposableEffect(tts) {
+        onDispose {
+            tts.stop()
+            tts.shutdown()
+        }
+    }
     val scope = rememberCoroutineScope()
     val authRepo = remember { AuthRepository(context) }
     val checkInRepo = remember { CheckInRepository(context) }
@@ -209,22 +234,22 @@ fun ScannerAppScreen() {
 
     LaunchedEffect(currentUser) {
         if (currentUser != null) {
-            if (!hasCameraPermission) {
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            }
             syncDatabase()
         }
     }
+
+    var isScanningActive by remember { mutableStateOf(false) }
 
     if (currentUser == null) {
         LoginScreen(
             onLogin = { id, pass ->
                 val user = authRepo.login(id, pass)
-                if (user != null) {
-                    currentUser = user
-                    selectedTab = 0
-                    true
-                } else {
+                    if (user != null) {
+                        currentUser = user
+                        selectedTab = 0
+                        isScanningActive = false
+                        true
+                    } else {
                     false
                 }
             }
@@ -248,7 +273,7 @@ fun ScannerAppScreen() {
             val parsed = QrPassParser.parse(raw)
             if (!parsed.isYatraPass || parsed.passNumber.isBlank()) {
                 rejectedQrMessage = "এই QR কোডটি বৈধ Yatra Pass নয়। শুধুমাত্র ডেটাবেসে থাকা যাত্রা পাসের QR কোডই স্ক্যান করা যাবে।"
-                triggerFeedback(context, isDuplicate = true)
+                triggerFeedback(context, isDuplicate = true, tts = if (ttsReady) tts else null)
             } else {
                 isVerifyingQr = true
                 scope.launch {
@@ -256,7 +281,7 @@ fun ScannerAppScreen() {
                     isVerifyingQr = false
                     if (dbMatch == null) {
                         rejectedQrMessage = "Pass #${parsed.passNumber} ডেটাবেসে পাওয়া যায়নি! শুধুমাত্র রেজিস্টার্ড যাত্রা পাসই স্ক্যান করা যাবে।"
-                        triggerFeedback(context, isDuplicate = true)
+                        triggerFeedback(context, isDuplicate = true, tts = if (ttsReady) tts else null)
                     } else {
                         val seatMerged = listOf(dbMatch.vehicleName, dbMatch.seatNumber)
                             .filter { it.isNotBlank() }
@@ -282,7 +307,7 @@ fun ScannerAppScreen() {
                         val outcome = checkInRepo.processScan(verifiedParsed, activeSession, todayKey)
                         records = checkInRepo.loadAllRecords()
                         scanOutcome = outcome
-                        triggerFeedback(context, isDuplicate = outcome.alreadyTaken)
+                        triggerFeedback(context, isDuplicate = outcome.alreadyTaken, tts = if (ttsReady) tts else null)
                     }
                 }
             }
@@ -441,16 +466,93 @@ fun ScannerAppScreen() {
                             )
                         }
 
-                        if (!hasCameraPermission) {
+                        if (rejectedQrMessage != null) {
+                            RejectedQrView(
+                                reason = rejectedQrMessage!!,
+                                onScanAgain = {
+                                    rejectedQrMessage = null
+                                    isScanningActive = true
+                                }
+                            )
+                        } else if (scanOutcome == null && !isScanningActive) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Card(
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = CardDefaults.cardColors(containerColor = WhitePure),
+                                    border = BorderStroke(1.5.dp, OrangeBorder),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(26.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        Surface(
+                                            color = OrangeSoft,
+                                            shape = CircleShape,
+                                            border = BorderStroke(1.5.dp, OrangeBorder),
+                                            modifier = Modifier.size(72.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.QrCodeScanner,
+                                                    contentDescription = "QR Scanner",
+                                                    tint = OrangePrimary,
+                                                    modifier = Modifier.size(36.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "Hare Krishna! 🙏",
+                                            fontSize = 26.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = OrangeDeep,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = "ISKCON Durgapur Yatra Check-In\nSession: ${activeSession.label}",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = SlateMuted,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Button(
+                                            onClick = {
+                                                if (!hasCameraPermission) {
+                                                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                                                }
+                                                isScanningActive = true
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(54.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = "Scan QR Code",
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 16.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (!hasCameraPermission) {
                             CameraPermissionPrompt(
                                 onRequestPermission = {
                                     permissionLauncher.launch(Manifest.permission.CAMERA)
                                 }
-                            )
-                        } else if (rejectedQrMessage != null) {
-                            RejectedQrView(
-                                reason = rejectedQrMessage!!,
-                                onScanAgain = { rejectedQrMessage = null }
                             )
                         } else if (scanOutcome == null) {
                             Box(modifier = Modifier.weight(1f)) {
@@ -460,6 +562,23 @@ fun ScannerAppScreen() {
                                     onToggleTorch = { torchEnabled = !torchEnabled },
                                     onQrDetected = handleQrDetected
                                 )
+                                Surface(
+                                    onClick = { isScanningActive = false },
+                                    color = SlateInk.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Clear, contentDescription = "Close Scanner", tint = WhitePure, modifier = Modifier.size(16.dp))
+                                        Text("Close", color = WhitePure, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                                 if (isVerifyingQr) {
                                     Box(
                                         modifier = Modifier
@@ -1345,13 +1464,13 @@ private fun ScannedOutcomeView(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (record.phone.isNotEmpty()) {
-                        DetailRow("Contact No", record.phone, highlight = true)
+                        DetailRow("Contact No", record.phone, highlight = true, icon = Icons.Rounded.Phone)
                     }
                     if (outcome.passData.gender.isNotEmpty()) {
-                        DetailRow("Gender", outcome.passData.gender)
+                        DetailRow("Gender", outcome.passData.gender, icon = Icons.Rounded.Person)
                     }
                     if (record.leaderName.isNotEmpty()) {
-                        DetailRow("Group Leader", record.leaderName, highlight = true)
+                        DetailRow("Group Leader", record.leaderName, highlight = true, icon = Icons.Rounded.Groups)
                     }
 
                     if (isAdmin) {
@@ -1359,18 +1478,20 @@ private fun ScannedOutcomeView(
                             outcome.passData.seatInfo.takeIf { it.isNotBlank() },
                             outcome.passData.pnr.takeIf { it.isNotBlank() }?.let { "PNR: $it" }
                         ).joinToString(" • ").ifEmpty { "Not Assigned" }
-                        DetailRow("Train Seat No", seatDisplay, highlight = outcome.passData.seatInfo.isNotBlank())
+                        DetailRow("Train Seat No", seatDisplay, highlight = outcome.passData.seatInfo.isNotBlank(), icon = Icons.Rounded.AirlineSeatReclineNormal)
                         DetailRow(
                             "Seat Type",
                             outcome.passData.travelClass.takeIf { it.isNotBlank() && it != "None" } ?: "Not Assigned",
-                            highlight = outcome.passData.travelClass.isNotBlank() && outcome.passData.travelClass != "None"
+                            highlight = outcome.passData.travelClass.isNotBlank() && outcome.passData.travelClass != "None",
+                            icon = Icons.Rounded.Train
                         )
 
                         val roomNo = outcome.passData.roomNumber.trim()
                         DetailRow(
                             "Room No",
                             roomNo.ifEmpty { "Not Assigned" },
-                            highlight = roomNo.isNotEmpty()
+                            highlight = roomNo.isNotEmpty(),
+                            icon = Icons.Rounded.Bed
                         )
 
                         if (onEditSeatRoom != null) {
@@ -1614,6 +1735,7 @@ private fun ScannedOutcomeView(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             val callTarget = record.phone
+            val ctx = LocalContext.current
             if (callTarget.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { onCallPhone(callTarget) },
@@ -1627,14 +1749,47 @@ private fun ScannedOutcomeView(
                     contentPadding = PaddingValues(vertical = 14.dp)
                 ) {
                     Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Call", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Call", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val digits = callTarget.filter { it.isDigit() }
+                        val waPhone = if (digits.length == 10) "91$digits" else digits
+                        if (waPhone.isNotEmpty()) {
+                            val msg = buildString {
+                                append("Hare Krishna ${record.fullName}! 🙏\n")
+                                append("Pass #${record.passNumber} (${record.tourName})")
+                                if (outcome.passData.seatInfo.isNotBlank()) {
+                                    append("\nSeat: ${outcome.passData.seatInfo}")
+                                }
+                                if (outcome.passData.roomNumber.isNotBlank()) {
+                                    append("\nRoom: ${outcome.passData.roomNumber}")
+                                }
+                            }
+                            val url = "https://wa.me/$waPhone?text=${Uri.encode(msg)}"
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    },
+                    modifier = Modifier.weight(1.1f),
+                    border = BorderStroke(1.5.dp, EmeraldVerified),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = EmeraldSoft,
+                        contentColor = EmeraldVerified
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(vertical = 14.dp)
+                ) {
+                    Icon(Icons.Rounded.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("WhatsApp", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                 }
             }
 
             Button(
                 onClick = onScanNext,
-                modifier = Modifier.weight(1.5f),
+                modifier = Modifier.weight(1.3f),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = OrangePrimary,
                     contentColor = WhitePure
@@ -1642,9 +1797,9 @@ private fun ScannedOutcomeView(
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(vertical = 14.dp)
             ) {
-                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Scan Next", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Scan Next", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1)
             }
         }
     }
@@ -1700,7 +1855,8 @@ private fun DetailRow(
     label: String,
     value: String,
     highlight: Boolean = false,
-    isEmergency: Boolean = false
+    isEmergency: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
     Row(
         modifier = Modifier
@@ -1717,12 +1873,25 @@ private fun DetailRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label.uppercase(),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (isEmergency) RoseEmergency else SlateMuted
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isEmergency) RoseEmergency else OrangePrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = label.uppercase(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isEmergency) RoseEmergency else SlateMuted
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
@@ -2190,15 +2359,18 @@ private fun formatTimeShort(millis: Long): String {
     return SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(millis))
 }
 
-private fun triggerFeedback(context: Context, isDuplicate: Boolean) {
+private fun triggerFeedback(context: Context, isDuplicate: Boolean, tts: TextToSpeech? = null) {
     try {
-        val tone = if (isDuplicate) ToneGenerator.TONE_SUP_ERROR else ToneGenerator.TONE_PROP_BEEP
-        val duration = if (isDuplicate) 300 else 140
-        ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90).startTone(tone, duration)
+        if (isDuplicate) {
+            ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(ToneGenerator.TONE_SUP_ERROR, 450)
+        } else {
+            ToneGenerator(AudioManager.STREAM_MUSIC, 95).startTone(ToneGenerator.TONE_PROP_ACK, 150)
+            tts?.speak("Thank you", TextToSpeech.QUEUE_FLUSH, null, "yatra_thank_you")
+        }
     } catch (_: Exception) {
     }
     try {
-        val ms = if (isDuplicate) 240L else 85L
+        val ms = if (isDuplicate) 280L else 90L
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             vm?.defaultVibrator?.vibrate(
