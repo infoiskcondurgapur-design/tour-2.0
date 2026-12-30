@@ -15,10 +15,19 @@ import {
   Users,
   Armchair,
   Wallet,
-  Train
+  Train,
+  Settings2,
+  Loader2,
+  Zap
 } from 'lucide-react';
 import { PassengerRegistration, Tour } from '../types';
 import { getIndianRailwaysBerthType, extractBerthNumber } from '../utils/railway';
+import {
+  getWhatsAppWebhookConfig,
+  setWhatsAppWebhookConfig,
+  sendWhatsAppWebhookMessage,
+  sendBulkWhatsAppWebhook,
+} from '../lib/whatsappWebhook';
 
 interface BroadcastKitModalProps {
   isOpen: boolean;
@@ -46,6 +55,21 @@ export const BroadcastKitModal: React.FC<BroadcastKitModalProps> = ({
     return (tour?.transportType === 'train' || Boolean(tour?.trainNumber)) ? 'train' : 'departure';
   });
   const [copied, setCopied] = useState(false);
+
+  // WhatsApp Webhook API integration state
+  const [showWebhookConfig, setShowWebhookConfig] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState(() => getWhatsAppWebhookConfig().endpointUrl);
+  const [webhookApiKey, setWebhookApiKey] = useState(() => getWhatsAppWebhookConfig().apiKey);
+  const [autoSendOnReg, setAutoSendOnReg] = useState(() => getWhatsAppWebhookConfig().autoSendOnRegister);
+  const [testPhone, setTestPhone] = useState('');
+  const [webhookStatus, setWebhookStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isTestingWebhook, setIsTestingWebhook] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{
+    current: number;
+    total: number;
+    sent: number;
+    failed: number;
+  } | null>(null);
 
   // Customizer fields - Bus & General
   const [reportingPlace, setReportingPlace] = useState('ISKCON Durgapur Temple Complex, City Centre');
@@ -487,14 +511,151 @@ export const BroadcastKitModal: React.FC<BroadcastKitModalProps> = ({
 
           {/* Right Column: Live Formatted WhatsApp Message Preview */}
           <div className="lg:col-span-7 flex flex-col">
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Live WhatsApp Message Preview
               </span>
-              <span className="text-[11px] text-emerald-400 font-medium">
-                Ready to Send
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowWebhookConfig(v => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                    showWebhookConfig
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-emerald-500/40'
+                  }`}
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                  <span>Webhook API {webhookApiKey ? '●' : '(Setup)'}</span>
+                </button>
+                <span className="text-[11px] text-emerald-400 font-medium">
+                  Ready to Send
+                </span>
+              </div>
             </div>
+
+            {/* Collapsible WhatsApp Webhook API Config */}
+            {showWebhookConfig && (
+              <div className="mb-3 p-3.5 bg-slate-900/90 border border-emerald-500/30 rounded-2xl space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-emerald-400 flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5" />
+                    External WhatsApp Webhook API Settings
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhatsAppWebhookConfig({
+                        endpointUrl: webhookUrl,
+                        apiKey: webhookApiKey,
+                        autoSendOnRegister: autoSendOnReg,
+                      });
+                      setWebhookStatus({ type: 'success', text: 'Webhook settings saved!' });
+                    }}
+                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  >
+                    Save Config
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+                      Webhook Endpoint URL
+                    </label>
+                    <input
+                      type="text"
+                      value={webhookUrl}
+                      onChange={(e) => setWebhookUrl(e.target.value)}
+                      placeholder="http://localhost:3000/api/webhook/send"
+                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white font-mono focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+                      API Key (x-api-key header)
+                    </label>
+                    <input
+                      type="password"
+                      value={webhookApiKey}
+                      onChange={(e) => setWebhookApiKey(e.target.value)}
+                      placeholder="sw_..."
+                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white font-mono focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={autoSendOnReg}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setAutoSendOnReg(checked);
+                        setWhatsAppWebhookConfig({
+                          endpointUrl: webhookUrl,
+                          apiKey: webhookApiKey,
+                          autoSendOnRegister: checked,
+                        });
+                      }}
+                      className="w-3.5 h-3.5 rounded text-emerald-500 bg-slate-950 border-slate-700"
+                    />
+                    <span>Auto-send confirmation on new registration</span>
+                  </label>
+
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={testPhone}
+                      onChange={(e) => setTestPhone(e.target.value)}
+                      placeholder="Test phone (e.g. 9563786224)"
+                      className="w-40 px-2 py-1 bg-slate-950 border border-slate-800 rounded-lg text-[11px] text-white font-mono focus:outline-hidden focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={isTestingWebhook}
+                      onClick={async () => {
+                        setWhatsAppWebhookConfig({
+                          endpointUrl: webhookUrl,
+                          apiKey: webhookApiKey,
+                          autoSendOnRegister: autoSendOnReg,
+                        });
+                        setIsTestingWebhook(true);
+                        setWebhookStatus(null);
+                        const res = await sendWhatsAppWebhookMessage({
+                          phone: testPhone,
+                          name: 'Devotee',
+                          message: messageText,
+                          configOverride: { endpointUrl: webhookUrl, apiKey: webhookApiKey },
+                        });
+                        setIsTestingWebhook(false);
+                        setWebhookStatus(
+                          res.ok
+                            ? { type: 'success', text: `Test message sent to ${testPhone}!` }
+                            : { type: 'error', text: res.error || 'Failed to send test message' }
+                        );
+                      }}
+                      className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-emerald-300 border border-slate-700 rounded-lg text-[11px] font-bold cursor-pointer"
+                    >
+                      {isTestingWebhook ? 'Sending...' : 'Test Send'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {webhookStatus && (
+              <div
+                className={`mb-2.5 px-3 py-2 rounded-xl text-xs font-medium border ${
+                  webhookStatus.type === 'success'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                }`}
+              >
+                {webhookStatus.text}
+              </div>
+            )}
 
             {/* WhatsApp Chat Simulation Bubble */}
             <div className="flex-1 bg-[#0b141a] border border-emerald-500/20 rounded-2xl p-4 font-sans text-xs sm:text-sm text-slate-200 whitespace-pre-wrap overflow-y-auto max-h-[340px] shadow-inner select-text">
@@ -502,30 +663,81 @@ export const BroadcastKitModal: React.FC<BroadcastKitModalProps> = ({
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center gap-3 mt-4 pt-3 border-t border-slate-800">
+            <div className="flex flex-wrap items-center gap-2.5 mt-4 pt-3 border-t border-slate-800">
               <button
                 onClick={handleCopy}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs sm:text-sm font-bold border border-slate-700 transition-all cursor-pointer"
+                className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs sm:text-sm font-bold border border-slate-700 transition-all cursor-pointer"
               >
                 {copied ? (
                   <>
                     <Check className="w-4 h-4 text-emerald-400" />
-                    <span className="text-emerald-400">Copied to Clipboard!</span>
+                    <span className="text-emerald-400">Copied!</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-4 h-4 text-slate-400" />
-                    <span>Copy Message</span>
+                    <span>Copy</span>
                   </>
                 )}
               </button>
 
               <button
                 onClick={handleShareWhatsApp}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 transition-all cursor-pointer active:scale-95"
+                className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-xl text-xs sm:text-sm font-bold border border-emerald-500/30 transition-all cursor-pointer"
               >
-                <Send className="w-4 h-4" />
-                <span>Share on WhatsApp</span>
+                <Share2 className="w-4 h-4" />
+                <span>Share via App</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={registrations.length === 0 || !!bulkProgress}
+                onClick={async () => {
+                  if (!webhookUrl.trim() || !webhookApiKey.trim()) {
+                    setShowWebhookConfig(true);
+                    setWebhookStatus({
+                      type: 'error',
+                      text: 'Please enter your Webhook Endpoint URL and x-api-key first.',
+                    });
+                    return;
+                  }
+                  setWhatsAppWebhookConfig({
+                    endpointUrl: webhookUrl,
+                    apiKey: webhookApiKey,
+                    autoSendOnRegister: autoSendOnReg,
+                  });
+                  setWebhookStatus(null);
+                  setBulkProgress({ current: 0, total: registrations.length, sent: 0, failed: 0 });
+                  const result = await sendBulkWhatsAppWebhook(
+                    registrations,
+                    messageText,
+                    (p) => setBulkProgress(p)
+                  );
+                  setBulkProgress(null);
+                  setWebhookStatus(
+                    result.failed === 0
+                      ? { type: 'success', text: `Sent WhatsApp to all ${result.sent} pilgrims!` }
+                      : {
+                          type: result.sent > 0 ? 'success' : 'error',
+                          text: `Sent: ${result.sent}, Failed: ${result.failed}${result.lastError ? ` (${result.lastError})` : ''}`,
+                        }
+                  );
+                }}
+                className="flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 transition-all cursor-pointer active:scale-95"
+              >
+                {bulkProgress ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>
+                      Sending {bulkProgress.current}/{bulkProgress.total}...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Send via Webhook ({registrations.length})</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

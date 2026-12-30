@@ -48,6 +48,12 @@ import { PublicRegistrationView } from './components/PublicRegistrationView';
 import { PilgrimBadgesModal } from './components/PilgrimBadgesModal';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { ThemeToggle } from './context/ThemeContext';
+import {
+  getWhatsAppWebhookConfig,
+  isWhatsAppWebhookConfigured,
+  buildRegistrationConfirmationMessage,
+  sendWhatsAppWebhookMessage,
+} from './lib/whatsappWebhook';
 import { 
   supabase, 
   isSupabaseConfigured,
@@ -504,6 +510,19 @@ export function App() {
     if (newTxs.length > 0) {
       setTransactions(prev => [...newTxs, ...prev]);
       newTxs.forEach(tx => upsertTransactionInDb(tx));
+    }
+
+    // Auto-send WhatsApp confirmation via Webhook if enabled
+    const waConfig = getWhatsAppWebhookConfig();
+    if (waConfig.autoSendOnRegister && isWhatsAppWebhookConfigured()) {
+      const targetPhone = reg.whatsappNumber || reg.phoneNumber;
+      sendWhatsAppWebhookMessage({
+        phone: targetPhone,
+        name: reg.fullName,
+        message: buildRegistrationConfirmationMessage(reg),
+      }).catch((err) => {
+        console.warn('WhatsApp auto-send failed:', err);
+      });
     }
   };
 

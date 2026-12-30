@@ -27,12 +27,18 @@ import {
   QrCode,
   Camera,
   Upload,
-  Luggage
+  Luggage,
+  Send
 } from 'lucide-react';
 import { PassengerRegistration, Tour, RefundStatus, SeatType, SEAT_TYPE_OPTIONS } from '../types';
 import { compressPassengerPhoto } from '../utils/photoHelper';
 import { PilgrimBadgesModal } from './PilgrimBadgesModal';
 import { BroadcastKitModal } from './BroadcastKitModal';
+import {
+  isWhatsAppWebhookConfigured,
+  buildPilgrimPassSummaryMessage,
+  sendWhatsAppWebhookMessage,
+} from '../lib/whatsappWebhook';
 
 interface PassengersRosterViewProps {
   registrations: PassengerRegistration[];
@@ -77,6 +83,29 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
   const [showBadgesModal, setShowBadgesModal] = useState(false);
   const [badgesInitialMode, setBadgesInitialMode] = useState<'id_card' | 'luggage_tag'>('id_card');
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
+  const [sendingWaId, setSendingWaId] = useState<string | null>(null);
+
+  const handleSendPilgrimWhatsApp = async (reg: PassengerRegistration) => {
+    if (!isWhatsAppWebhookConfigured()) {
+      setShowBroadcastModal(true);
+      setSuccessNotice('Configure your WhatsApp Webhook URL & API Key in "Webhook API (Setup)" first.');
+      setTimeout(() => setSuccessNotice(null), 4500);
+      return;
+    }
+    setSendingWaId(reg.id);
+    const res = await sendWhatsAppWebhookMessage({
+      phone: reg.whatsappNumber || reg.phoneNumber,
+      name: reg.fullName,
+      message: buildPilgrimPassSummaryMessage(reg),
+    });
+    setSendingWaId(null);
+    if (res.ok) {
+      setSuccessNotice(`✓ WhatsApp sent to ${reg.fullName} (${reg.whatsappNumber || reg.phoneNumber})!`);
+    } else {
+      setSuccessNotice(`⚠ WhatsApp failed for ${reg.fullName}: ${res.error}`);
+    }
+    setTimeout(() => setSuccessNotice(null), 4500);
+  };
 
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
@@ -1002,6 +1031,20 @@ export const PassengersRosterView: React.FC<PassengersRosterViewProps> = ({
                     {/* Actions */}
                     <td className="py-3 px-4 text-center whitespace-nowrap print:hidden">
                       <div className="flex items-center justify-center gap-1.5">
+                        {/* Send WhatsApp via Webhook Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleSendPilgrimWhatsApp(reg)}
+                          disabled={sendingWaId === reg.id}
+                          className="p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 bg-emerald-500/10 hover:bg-emerald-500/25 disabled:opacity-50 text-emerald-400 border border-emerald-500/30 transition-all cursor-pointer"
+                          title="Send pass, seat & room details via WhatsApp Webhook"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline text-[11px]">
+                            {sendingWaId === reg.id ? '...' : 'WA'}
+                          </span>
+                        </button>
+
                         {/* Edit Passenger Details Button */}
                         <button
                           onClick={() => handleOpenEditModal(reg)}
