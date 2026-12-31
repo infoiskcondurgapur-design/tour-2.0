@@ -24,6 +24,7 @@ import {
   Train,
   Camera,
   Upload,
+  Download,
 } from 'lucide-react';
 import { PassengerRegistration, Tour, SeatType, SEAT_TYPE_OPTIONS, BERTH_PREFERENCE_OPTIONS, BerthPreference } from '../types';
 import { COMMON_BOARDING_STATIONS } from '../utils/railway';
@@ -1295,7 +1296,17 @@ export const PublicRegistrationView: React.FC<PublicRegistrationViewProps> = ({
       />
 
       {/* Footer */}
-      <footer className="bg-slate-900/60 border-t border-slate-800/80 py-4 px-4 text-center text-xs text-slate-500 print:hidden">
+      <footer className="bg-slate-900/60 border-t border-slate-800/80 py-5 px-4 text-center text-xs text-slate-500 space-y-3 print:hidden">
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="/downloads/Yatra-Pilgrim-App-v1.0.apk"
+            download="Yatra-Pilgrim-App-v1.0.apk"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition-all"
+          >
+            <Download className="w-4 h-4" />
+            <span>Download Yatra Pilgrim Android App (.apk)</span>
+          </a>
+        </div>
         <p>
           International Society for Krishna Consciousness (ISKCON), Durgapur • Founder-Acharya: A.C. Bhaktivedanta Swami Prabhupada
         </p>

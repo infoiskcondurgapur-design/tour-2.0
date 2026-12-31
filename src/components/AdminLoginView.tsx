@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Mail, Eye, EyeOff, LogIn, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, LogIn, ShieldCheck, AlertCircle, Download } from 'lucide-react';
 
 export const ADMIN_LOGIN_EMAIL = 'info.iskcondurgapur@gmail.com';
 const ADMIN_LOGIN_PASS = 'abh!jit02';
@@ -111,6 +111,30 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
             <span>Sign In to Tour 2.0</span>
           </button>
         </form>
+
+        <div className="pt-2 border-t border-slate-800/80 space-y-2">
+          <p className="text-center text-[11px] font-semibold text-slate-400">
+            Download Official Android Apps (.apk)
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href="/downloads/Yatra-Pilgrim-App-v1.0.apk"
+              download="Yatra-Pilgrim-App-v1.0.apk"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 border border-emerald-500/30 hover:border-emerald-400 text-emerald-300 text-xs font-bold transition-all"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Pilgrim App</span>
+            </a>
+            <a
+              href="/downloads/Yatra-Admin-Scanner-v1.9.apk"
+              download="Yatra-Admin-Scanner-v1.9.apk"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 border border-sky-500/30 hover:border-sky-400 text-sky-300 text-xs font-bold transition-all"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Admin Scanner</span>
+            </a>
+          </div>
+        </div>
 
         <p className="text-center text-[11px] text-slate-500">
           Authorized ISKCON Durgapur Tour Administrators only.
